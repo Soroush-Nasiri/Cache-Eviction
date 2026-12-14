@@ -1,0 +1,33 @@
+\documentclass[border=3pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{pgfplots}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{compat=1.18}
+\definecolor{ink}{HTML}{214B65}
+\definecolor{teal}{HTML}{14796E}
+\begin{document}
+\begin{tikzpicture}
+\begin{groupplot}[
+  group style={group size=2 by 1,horizontal sep=17mm},
+  scale only axis,width=55mm,height=25mm,
+  axis lines=left,axis line style={black!50},tick align=outside,
+  ymajorgrids,grid style={gray!20},scaled ticks=false,
+  tick label style={font=\sffamily\scriptsize},
+  label style={font=\sffamily\small},
+  title style={font=\sffamily\small\bfseries,text=ink},
+  every axis plot/.append style={no marks}]
+\nextgroupplot[title={Request volume},xlabel={Elapsed time (s)},
+  ylabel={Requests per second},xmin=0,xmax=510,ymin=0,ymax=3000,
+  xtick={0,100,200,300,400,500},ytick={0,1000,2000,3000},
+  yticklabels={0,1000,2000,3000}]
+\addplot[ink,line width=0.45pt] table[x=second,y=requests] {requests_per_second.tsv};
+\nextgroupplot[title={Time until the same object returns},
+  xlabel={Gap in request positions},ylabel={Share of gaps (\%)},
+  xmode=log,log basis x=10,xmin=1,xmax=1000000,ymin=0,ymax=100,
+  xtick={1,10,100,1000,10000,100000,1000000},
+  xticklabels={1,10,100,1k,10k,100k,1M},ytick={0,25,50,75,100}]
+\addplot[teal,line width=1.0pt] table[x=gap,y=cumulative_percent] {reuse_gaps.tsv};
+\end{groupplot}
+\end{tikzpicture}
+\end{document}

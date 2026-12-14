@@ -1,0 +1,8 @@
+/twitter_cluster52.csv
+__pycache__/
+.DS_Store
+*.aux
+*.log
+*.out
+*.fls
+*.fdb_latexmk

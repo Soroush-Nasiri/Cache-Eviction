@@ -1,0 +1,36 @@
+{
+  "input_file": "twitter_cluster52.csv",
+  "bytes": 37690270,
+  "sha256": "cf4d37d041569bb30c3bc32b7b54dd40b40438c53ee72e4919acf810063d189a",
+  "profile": {
+    "requests": 1000000,
+    "unique_objects": 143542,
+    "singleton_objects": 64516,
+    "singleton_percent_of_objects": 44.94573016956709,
+    "first_second": 0,
+    "last_second": 509,
+    "represented_seconds": 510,
+    "median_requests_per_recorded_second": 1957.0,
+    "min_size_bytes": 11,
+    "median_size_bytes_per_request": 54.0,
+    "max_size_bytes": 4985,
+    "observed_reuse_gaps": 856458,
+    "median_gap_in_request_positions": 101.0,
+    "next_pointers_beyond_sample": 143542,
+    "next_pointers_equal_minus_one": 0,
+    "missing_fields": 0,
+    "invalid_rows": 0,
+    "timestamp_decreases": 0
+  },
+  "lru": {
+    "capacity_objects": 1024,
+    "tail_size": 16,
+    "sample_every_nth_eviction": 50,
+    "hits": 642651,
+    "misses": 357349,
+    "miss_rate_percent": 35.7349,
+    "evictions": 356325,
+    "sampled_decisions": 7054,
+    "candidate_examples": 112864
+  }
+}

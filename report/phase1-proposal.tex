@@ -1,0 +1,230 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[top=20mm,bottom=20mm,left=24mm,right=24mm]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{capt-of}
+\usepackage{hyperref}
+
+\definecolor{sectionblue}{HTML}{1D4058}
+\definecolor{secondarytext}{HTML}{465760}
+\hypersetup{
+  colorlinks=true,
+  allcolors=sectionblue,
+  pdftitle={Learning What to Evict from a Software Cache},
+  pdfauthor={Soroush Nasiri, Hossein Moradi, Amirali Mokhtarian, Seyed Amirmahdi Hosseini}
+}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.48em}
+\setlength{\textfloatsep}{12pt plus 2pt minus 2pt}
+\setlength{\intextsep}{9pt plus 2pt minus 2pt}
+
+\begin{document}
+
+{\small\color{secondarytext} University of Tehran $\cdot$ Electrical and Computer Engineering\par}
+{\small\color{secondarytext} Machine Learning Final Project $\cdot$ Undergraduate $\cdot$ Phase 1 Proposal $\cdot$ Fall 2026\par}
+\vspace{0.6em}
+{\LARGE\bfseries\color{sectionblue}
+  Learning What to Evict from a Software Cache\par}
+\vspace{0.4em}
+{\small
+\begin{tabular}[t]{@{}l@{}}
+  \textbf{Soroush Nasiri} \\
+  \textbf{Hossein Moradi} \\
+  \textbf{Amirali Mokhtarian} \\
+  \textbf{Seyed Amirmahdi Hosseini}
+\end{tabular}\par}
+
+\section{Problem Definition \& Motivation}
+
+A software cache keeps copies of data so a service can answer repeat requests faster. If the requested object is already in the cache, the request is a \emph{hit}. If the object is missing, the request is a \emph{miss} and the service fetches the object from its original source. Our cache holds a fixed number of objects and stores the requested object after every miss. If the cache is full, it must remove one object to make room. This is called \emph{eviction}.
+
+A common rule called Least Recently Used (LRU) removes the object that has gone the longest without being requested. Two objects can have been used at about the same time even though one gets regular requests and the other has been seen only once. If the cache can recognize these patterns from past requests, it may be able to keep more of the objects that will be needed again. Each miss avoided saves a fetch from the original source.
+
+There is a trade-off between prediction accuracy and cost. More features, such as the gaps between an object's last few requests, may help the model make better predictions. Tracking and using these features takes extra time, and saving more request history uses extra memory. With a fixed memory budget, that leaves less room for the cached objects themselves.
+
+Our goal is to lower the \emph{miss rate}, the number of misses divided by the total number of requests, while keeping the cost of eviction decisions low.
+
+\clearpage
+\section{Dataset Description \& Initial Analysis}
+
+We use a public CSV sample from libCacheSim of requests to Twitter's Cluster 52~\cite{cluster52sample}. Twitter released the anonymized cache traces under CC BY 4.0~\cite{twittertrace}. Each row records one request. The four fields give the elapsed time in seconds, the object ID, its size in bytes, and the position of its next request in the longer trace (\texttt{next\_access\_vtime}). For example, the first row requests a 737-byte object at second 0. The same ID appears again at request 13. The sample omits operation type, so we treat each row as an access to its object.
+
+\begin{center}
+{\small
+\begin{tabular}{@{}lr@{\hspace{8mm}}lr@{}}
+\toprule
+Requests & 1,000,000 & Time covered & 0--509 seconds \\
+Distinct objects & 143,542 & Size per request (median) & 54 bytes \\
+Objects seen once & 64,516 (44.95\%) & Size range & 11--4,985 bytes \\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+All four fields were present on every row. Timestamps stayed in order, and all sizes were positive. We keep IDs as integers and preserve file order when timestamps match. The median traffic was 1,957 requests per recorded second (Figure~\ref{fig:workload}). Across 856,458 observed returns to the same object, the median gap was 101 request positions. Back-to-back requests to the same object have a gap of one.
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=0.97\linewidth]{figures/cluster52-workload.png}
+  \caption{Requests in each recorded second (left) and the percentage of observed gaps at or below each distance (right). The gap axis uses a logarithmic scale.}
+  \label{fig:workload}
+\end{figure}
+
+\textbf{Can we label eviction candidates?} We replayed the stream through an empty LRU cache with 1,024 object slots. At every 50th eviction, we took the 16 least recently used objects just before removal. A candidate gets a positive label if its ID appears in the next $H$ requests. We used the same 7,054 decisions (112,864 candidate examples) for all three windows. Each had at least 10,000 requests left in the file. We built labels from observed rows because 143,542 next-access entries point beyond the sample. The model will only see information available at the decision.
+
+\begin{center}
+{\small
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+Next $H$ requests & Positive candidates & Share of candidates & Decisions with any positive \\
+\midrule
+100    & 637    & 0.56\%  & 8.62\% \\
+1,000  & 5,407  & 4.79\%  & 54.42\% \\
+10,000 & 25,529 & 22.62\% & 98.23\% \\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+At $H=1{,}000$, roughly one candidate in 21 returns soon, yet more than half of the sampled decisions include one. Keeping a returning object could matter at those decisions. A model that always predicts no return would score 95.21\% accuracy on these examples, so we need to check the miss rate when the model actually chooses what to evict. This sample covers about 8.5 minutes. Comparing policies across longer periods will require a longer trace.
+
+\clearpage
+\section{Initial ML Approaches \& Related Work}
+
+\textbf{What the models learn.} We will train two classifiers on the same examples collected during LRU replay. Each example describes one candidate just before an eviction. Both models will use three features. We record the number of requests since the candidate was last seen, how often it appeared in a recent window, and the gap between its two most recent requests. A separate flag will mark candidates seen only once, for which the last gap is unknown. The label is 1 if the candidate returns within the next $H$ requests and 0 otherwise. We will keep the trace in time order and use only labels whose full window fits within the corresponding data split.
+
+\subsection*{Two baseline models}
+
+\textbf{Logistic regression.} This model gives each feature a weight and combines them to estimate the chance of a return. For two objects last seen equally long ago, the recent request count can help it decide which one to keep. Its score is cheap to compute, and the weights are easy to inspect. One limitation is that the weight on the request count is fixed. Frequent use might matter more when an object was also seen recently, a pattern the model would need an extra feature to capture.
+
+\textbf{Shallow decision tree.} A tree can first split candidates by how long they have been idle, then use a different request-count rule on each side of that split. Each candidate receives the share of positive training examples in the leaf it reaches. This makes the decision easy to follow, but candidates in the same leaf receive the same score. A shallow tree may therefore give several candidates identical scores even when their histories differ.
+
+At each full-cache miss, each learned policy will score the 16 least recently used objects in its own cache and evict the one with the lowest score. Ties go to the least recently used candidate. We will compare both policies with LRU and Least Frequently Used (LFU) on the same request stream. This lets us check whether combining recency and frequency reduces misses enough to justify the extra work.
+
+\subsection*{How earlier work informs our design}
+
+\begin{minipage}[t]{0.64\linewidth}
+  \vspace{0pt}
+\textbf{Learning Relaxed Belady (LRB).} Song et al.~\cite{lrb} trained a model on past requests to estimate how far away an object's next request would be. LRB scores a random sample of cached objects so it can choose one whose return looks distant. Figure~\ref{fig:lrb-overview} shows how the model fits into LRB. We borrow the idea of predicting reuse from request history. Our classifiers estimate the chance that the object returns within $H$ requests.
+
+\smallskip
+\textbf{Machine Learning at the Tail (MAT).} Yang et al.~\cite{mat} use a cache rule to narrow the set of objects the model considers for eviction. With LRU, these are objects that have gone the longest without a request. We borrow this way of choosing candidates to limit the number of predictions. The fixed group of 16 is our project setting. It saves computation, but an object outside that group could be a better choice for eviction.
+\end{minipage}\hfill
+\begin{minipage}[t]{0.32\linewidth}
+  \vspace{0pt}
+  \centering
+  \includegraphics[width=\linewidth]{figures/lrb-approach.png}
+  \captionof{figure}{Training and eviction in the \href{https://www.usenix.org/conference/nsdi20/presentation/song}{LRB presentation}.}
+  \label{fig:lrb-overview}
+\end{minipage}
+
+\clearpage
+\section{Research Question \& Proposed Idea}
+
+\textbf{Research question.} Can a shallow decision tree reduce the cache miss rate by giving more weight during training to objects that return sooner? Our baseline is the same tree trained with equal weight for every example.
+
+Suppose the cache is full and two candidates, A and B, both return within the next 1,000 requests. A returns after 100 requests and B after 900. Both receive the same positive label in our baseline. Yet if we keep A now, it only needs to stay in the cache for 100 more requests to produce a hit. B has to survive many more possible evictions. Our hypothesis is that giving earlier returns more weight will help the tree recognize objects worth keeping through the next few decisions.
+
+\subsection*{How we will weight training examples}
+
+Let $H$ be the number of requests we look ahead when building a label. Let $d$ be the number of request positions from the eviction decision to the candidate's first return. We cap this distance at $H$ when calculating the training weight.
+\[
+    w = 1 + \lambda \left(1-\frac{\min(d,H)}{H}\right).
+\]
+For a candidate with no observed return in the full window, we use $H$ as the capped distance, giving it weight 1. With $H=1{,}000$ and $\lambda=1$, A gets weight 1.9 and B gets weight 1.1. The weight belongs to that candidate at that particular decision. The same object can receive a different weight at a later decision.
+
+The tree uses these weights when choosing its splits and calculating the score in each leaf. At eviction time, it uses only the candidate's past request history. It ranks the 16 candidates by their scores and removes the one with the lowest score. Computing $d$ and the weights is part of offline training.
+
+\subsection*{What would count as evidence?}
+
+We will train three versions of the tree on the same examples. The first gives every example weight 1. The second uses the formula above. The third gives every positive example the \emph{average positive weight} from the second tree's training data and every negative example weight 1. The last two trees give the same total weight to positives. A lower test miss rate for the second tree than for both alternatives would support the idea that the timing of a return helps the cache choose what to keep.
+
+\clearpage
+\section{Evaluation \& Experimental Plan}
+
+\textbf{How we split the data.} We plan to use a longer record of Cluster 52 requests and keep them in order. The first 60\% will be for training, the next 20\% for choosing model settings, and the last 20\% for the final test. We call the middle part validation. The 16 candidates from each eviction decision stay in the same part.
+
+Each feature uses only requests that came before the decision. To create a label, we look at the next $H$ requests. We skip a label if that window runs past the end of its part of the data. The cache still processes the requests in order. If we rescale the inputs for logistic regression, we work out the scaling on the training data and use it for the other two parts.
+
+\textbf{How we choose the settings.} We will first try $H$ values of 100, 1,000 and 10,000 and a few small depths for the equal-weight tree. For each setting, we train on the first part and measure the miss rate on the validation part. We use the chosen $H$ and depth for all three trees. We then try $\lambda$ values of 0, 0.5, 1 and 2 to choose how much extra weight to give early returns. At $\lambda=0$, every example has weight 1. If this works best on validation, we will report it. We settle on the settings before running the final test.
+
+\textbf{How we run the cache.} We will run LRU, LFU, logistic regression and the three versions of the tree. Each policy gets its own cache and processes the same requests in the same order. Before we start counting, each policy starts with an empty cache and processes the same set of earlier requests to warm it up. We start counting hits and misses after this warm-up. We mainly test with 1,024 slots and also try 512 and 2,048. The learned policies use the same features and the same way of choosing candidates. When scores tie, each evicts the candidate used least recently.
+
+\textbf{What we measure.} Our main measure is misses divided by all measured test requests. We compare each policy's miss rate with the equal-weight tree in percentage points. A drop from 36\% to 35\% is one percentage point, or 10 fewer misses per 1,000 requests. We also compare shorter parts of the test to see how the results vary over time.
+
+We divide the total replay time by the number of requests to get the average time per request. This includes updates to request history and decisions about what to evict. We repeat the runs on the same machine and report the median of these averages. In separate runs, we measure the highest amount of memory each program uses and compare it with LRU at the same cache size. This includes the memory for the model and its request history.
+
+\textbf{What the results cover.} The models train on candidates picked by LRU. During testing, the objects in each cache can change as each policy makes its own choices. Our results describe the requests from Cluster 52 under a simple capacity rule. Every object takes one slot, whatever its size in bytes.
+
+\clearpage
+\section{Feasibility, Risks \& Team Plan}
+
+\subsection*{Resources and milestones}
+
+We have the public, anonymized Cluster 52 sample and a working Python script that replays LRU and labels eviction candidates. We will extend that script into a replay tool and use scikit-learn to train the models. We expect the first experiments to run on a laptop CPU. We will report aggregate results from the public trace.
+
+\textbf{Phase 2.} Check the replay on short request sequences with known outcomes. Then implement LFU, train logistic regression and the equal-weight decision tree, and compare them with LRU on the validation split. Record the exact data splits and settings so each team member can reproduce the comparison.
+
+\textbf{Phase 3.} Train the two additional tree variants, select the weighting strength on validation data, and run the final test with fixed settings. Compare miss rates across cache capacities and report the time and memory costs.
+
+\subsection*{Risks and fallback}
+
+\textbf{Trace size and coverage.} We plan to use a longer Cluster 52 trace because the current sample covers about 8.5 minutes. If processing the full trace is too costly, we will use a contiguous portion and preserve the request order. If the longer trace is unavailable, we can still run the comparison on the existing sample and report the results for that time span.
+
+\textbf{Uncertain benefit from weighting.} The weighted tree may give similar eviction scores to the baseline or choose victims that lead to more misses. We will report the outcome across test blocks and compare the three tree variants to see where their eviction decisions and miss rates differ.
+
+\subsection*{Team tasks}
+
+\begin{itemize}
+  \item \textbf{Cache simulator.} Build and test the simulator, implement LRU and LFU, and record miss rate, time, and memory.
+  \item \textbf{Data and logistic regression.} Prepare the shared data splits, features, and labels. Train and evaluate logistic regression.
+  \item \textbf{Equal-weight decision tree.} Train the baseline tree and use validation results to choose $H$ and tree depth.
+  \item \textbf{Weighted decision trees.} Use the same training code for both variants. Give all positive examples the same extra weight in one variant and give earlier returns more weight in the other. Choose $\lambda$ on validation data.
+  \item \textbf{Final results.} Compare the policies, review the results together, and check that the experiments can be reproduced.
+\end{itemize}
+
+\clearpage
+\begin{thebibliography}{9}
+
+\bibitem{cluster52sample}
+cacheMon.
+\emph{Twitter Cluster 52} (\texttt{twitter\_cluster52.csv}).
+Processed sample from the \mbox{libCacheSim} repository.
+\href{https://github.com/cacheMon/libCacheSim/blob/develop/data/twitter_cluster52.csv}{CSV file}.
+
+\bibitem{twittertrace}
+Juncheng Yang, Yao Yue, and K.\ V.\ Rashmi.
+\emph{A Large Scale Analysis of Hundreds of In-Memory Cache Clusters at Twitter}.
+USENIX OSDI, pp.~191--208, 2020.
+\href{https://www.usenix.org/conference/osdi20/presentation/yang}{Paper}.
+\href{https://github.com/twitter/cache-trace}{Trace release}.
+
+\bibitem{lrb}
+Zhenyu Song, Daniel S.\ Berger, Kai Li, and Wyatt Lloyd.
+\emph{Learning Relaxed Belady for Content Distribution Network Caching}.
+USENIX NSDI, pp.~529--544, 2020.
+\href{https://www.usenix.org/conference/nsdi20/presentation/song}{Paper and presentation}.
+
+\bibitem{mat}
+Dongsheng Yang, Daniel S.\ Berger, Kai Li, and Wyatt Lloyd.
+\emph{A Learned Cache Eviction Framework with Minimal Overhead}.
+arXiv preprint 2301.11886, 2023.
+\href{https://arxiv.org/abs/2301.11886v1}{Paper}.
+
+\end{thebibliography}
+
+\section*{Mentor Preferences}
+
+\begin{enumerate}
+  \item Mohammad Amanlou
+  \item Mani Hosseini
+\end{enumerate}
+
+\section*{Use of AI}
+
+We used ChatGPT to help write the text of this proposal and the Python code for the initial data analysis.
+
+\end{document}
