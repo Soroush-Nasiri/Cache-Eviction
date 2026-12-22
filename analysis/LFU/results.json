@@ -1,0 +1,137 @@
+{
+  "trace": "twitter_cluster52.csv",
+  "split": "validation",
+  "total_requests": 1000000,
+  "warmup": 600000,
+  "repeats": 5,
+  "python": "3.14.10",
+  "machine": "Linux-7.3.8-1-cachyos-x86_64-with-glibc2.44",
+  "results": [
+    {
+      "policy": "LRU",
+      "capacity": 512,
+      "miss_rate": 0.402095,
+      "misses": 80419,
+      "requests": 200000,
+      "block_miss_rates": [
+        0.41035,
+        0.4085,
+        0.39745,
+        0.40155,
+        0.399,
+        0.40195,
+        0.39225,
+        0.3961,
+        0.406,
+        0.4078
+      ],
+      "us_per_request": 0.1990194000018164,
+      "peak_bytes": 106928
+    },
+    {
+      "policy": "LFU",
+      "capacity": 512,
+      "miss_rate": 0.536445,
+      "misses": 107289,
+      "requests": 200000,
+      "block_miss_rates": [
+        0.5402,
+        0.54535,
+        0.53585,
+        0.541,
+        0.5373,
+        0.53825,
+        0.5172,
+        0.53505,
+        0.54145,
+        0.5328
+      ],
+      "us_per_request": 0.5976168750021316,
+      "peak_bytes": 234640
+    },
+    {
+      "policy": "LRU",
+      "capacity": 1024,
+      "miss_rate": 0.35845,
+      "misses": 71690,
+      "requests": 200000,
+      "block_miss_rates": [
+        0.36585,
+        0.3643,
+        0.35405,
+        0.35835,
+        0.35695,
+        0.35915,
+        0.34955,
+        0.3517,
+        0.3623,
+        0.3623
+      ],
+      "us_per_request": 0.19796181499714294,
+      "peak_bytes": 213352
+    },
+    {
+      "policy": "LFU",
+      "capacity": 1024,
+      "miss_rate": 0.489515,
+      "misses": 97903,
+      "requests": 200000,
+      "block_miss_rates": [
+        0.49155,
+        0.49565,
+        0.4935,
+        0.4934,
+        0.4877,
+        0.49345,
+        0.4726,
+        0.48705,
+        0.4953,
+        0.48495
+      ],
+      "us_per_request": 0.631802279999647,
+      "peak_bytes": 419320
+    },
+    {
+      "policy": "LRU",
+      "capacity": 2048,
+      "miss_rate": 0.31777,
+      "misses": 63554,
+      "requests": 200000,
+      "block_miss_rates": [
+        0.3233,
+        0.32225,
+        0.31425,
+        0.3196,
+        0.3166,
+        0.31665,
+        0.30785,
+        0.3146,
+        0.3227,
+        0.3199
+      ],
+      "us_per_request": 0.19326495500081364,
+      "peak_bytes": 426304
+    },
+    {
+      "policy": "LFU",
+      "capacity": 2048,
+      "miss_rate": 0.443955,
+      "misses": 88791,
+      "requests": 200000,
+      "block_miss_rates": [
+        0.44325,
+        0.4461,
+        0.44785,
+        0.4497,
+        0.44475,
+        0.4479,
+        0.4295,
+        0.44275,
+        0.45025,
+        0.4375
+      ],
+      "us_per_request": 0.6358296500002325,
+      "peak_bytes": 763928
+    }
+  ]
+}
