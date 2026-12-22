@@ -1,4 +1,6 @@
 /twitter_cluster52.csv
+/analysis/LFU/twitter_cluster52.csv
+/analysis/LFU/__pycache__
 __pycache__/
 .DS_Store
 *.aux
