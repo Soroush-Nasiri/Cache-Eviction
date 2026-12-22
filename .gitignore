@@ -1,7 +1,10 @@
-/twitter_cluster52.csv
-/analysis/LFU/twitter_cluster52.csv
-/analysis/LFU/__pycache__
+# Downloaded trace and locally generated training rows
+twitter_cluster52.csv*
+/phase2/data/
+/phase2/models/*/data/
+.venv/
 __pycache__/
+*.py[cod]
 .DS_Store
 *.aux
 *.log

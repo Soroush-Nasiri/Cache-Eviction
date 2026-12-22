@@ -1,0 +1,6 @@
+feature,available,sentinel_count,valid_zeros,minimum_observed,maximum_observed,observed_pct
+frequency,62496,0,0,1,447,100
+last_gap,38088,24408,0,1,47539,60.9447004608295
+mean_gap,38088,24408,0,1,47539,60.9447004608295
+std_gap,25178,37318,14,0,23764.5,40.2873783922171
+seen_before_window,62496,0,29230,0,1,100
