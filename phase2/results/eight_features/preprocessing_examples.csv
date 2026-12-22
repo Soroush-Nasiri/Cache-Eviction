@@ -1,0 +1,13 @@
+case,source_row_zero_based,representation,recency,frequency,last_gap,is_singleton,mean_gap,std_gap,seen_before_window,normalized_recency
+one access,1,raw,2614,1,0,1,0,0,0,0
+one access,1,logistic,1.612183152,-0.8303005171,0,1,0,0,0,0
+one access,1,tree,2614,1,-1,1,-1,-1,0,-1
+two accesses,9,raw,2588,2,6907,0,6907,0,0,0.3746923411
+two accesses,9,logistic,1.358811655,-0.3202343178,0.7900256631,0,0.6332083698,0,0,-0.661543428
+two accesses,9,tree,2588,2,6907,0,6907,-1,0,0.3746923411
+regular gaps,10649,raw,2505,3,1,0,1,0,0,2505
+regular gaps,10649,logistic,0.5499718744,0.04166340992,-1.768232704,0,-2.308831545,-1.613130197,0,2.895600836
+regular gaps,10649,tree,2505,3,1,0,1,0,0,2505
+unequal gaps,0,raw,2624,4,1,0,6,7.071067812,0,437.3333333
+unequal gaps,0,logistic,1.709633728,0.3223730957,-1.768232704,0,-1.856450515,-1.541544574,0,2.069605228
+unequal gaps,0,tree,2624,4,1,0,6,7.071067812,0,437.3333333
