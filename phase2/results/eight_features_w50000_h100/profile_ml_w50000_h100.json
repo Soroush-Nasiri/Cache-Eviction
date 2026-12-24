@@ -1,0 +1,67 @@
+{
+  "trace": "twitter_cluster52.csv",
+  "training_requests": 600000,
+  "window": 50000,
+  "horizon": 100,
+  "capacity": 1024,
+  "tail_size": 16,
+  "sample_every_nth_eviction": 50,
+  "sampled_decisions": 3913,
+  "groups": {
+    "all": {
+      "rows": 62608,
+      "positives": 336,
+      "return_percent": 0.5367
+    },
+    "at_least_two_gaps": {
+      "rows": 25227,
+      "positives": 300,
+      "return_percent": 1.1892
+    },
+    "frequency_1": {
+      "rows": 24444,
+      "positives": 24,
+      "return_percent": 0.0982
+    },
+    "frequency_2": {
+      "rows": 12937,
+      "positives": 12,
+      "return_percent": 0.0928
+    },
+    "frequency_3": {
+      "rows": 4590,
+      "positives": 9,
+      "return_percent": 0.1961
+    },
+    "frequency_4": {
+      "rows": 5423,
+      "positives": 14,
+      "return_percent": 0.2582
+    },
+    "frequency_5_plus": {
+      "rows": 15214,
+      "positives": 277,
+      "return_percent": 1.8207
+    },
+    "one_in_window_first_ever": {
+      "rows": 16094,
+      "positives": 7,
+      "return_percent": 0.0435
+    },
+    "one_in_window_seen_earlier": {
+      "rows": 8350,
+      "positives": 17,
+      "return_percent": 0.2036
+    }
+  },
+  "features": [
+    "recency",
+    "frequency",
+    "last_gap",
+    "is_singleton",
+    "mean_gap",
+    "std_gap",
+    "seen_before_window",
+    "normalized_recency"
+  ]
+}

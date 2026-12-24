@@ -32,3 +32,17 @@ X_next = prep.transform(raw_candidates)
 ```
 
 The transformer selects the five predictors by name. Fit it inside each training split and reuse the fitted transformation at replay time. Keep `raw_train["label"]` separate. The CLI writes `models/logistic_regression/data/train.csv` locally with identifiers, the five transformed columns and the label. When using that full-training export, select the five predictor columns directly and skip further preprocessing. No classifier is fitted by this command.
+
+## Replay, tuning and horizons
+
+`policy.py` plugs the fitted model into the cache. Run from `phase2/`, with the trace at `../phase1/twitter_cluster52.csv`. Repeat for H = 100, 1000 and 10000:
+
+```sh
+python3 -m src.build_dataset --ml -W 50000 -H 1000           # training table
+python3 -m models.logistic_regression.train -H 1000          # classifier metrics
+python3 -m models.logistic_regression.tune grid -H 1000      # miss rate for C, class_weight
+python3 -m models.logistic_regression.tune tail -H 1000      # miss rate by candidate count
+python3 -m models.logistic_regression.tune final -H 1000     # 3 capacities, time, memory
+```
+
+Outputs go to `results/h<H>/`. `classifier_pipeline.joblib` comes from the internal 80/20 split of the training part; `logistic_regression_pipeline.joblib` is trained on all training candidates and used for replay. Pass `-W 50000` to `build_dataset`, whose own default is 10000.
