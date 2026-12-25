@@ -38,6 +38,23 @@ def parse_settings(parser):
     return args
 
 
+def chronological_split(frame, horizon, validation_ratio=VALIDATION_RATIO):
+    """Split by decision time, keep full decisions together, and prevent horizon leakage."""
+    decisions = np.sort(frame["request_index"].unique())
+    split = int(len(decisions) * (1 - validation_ratio))
+    train_decisions = decisions[:split]
+    validation_decisions = decisions[split:]
+    if len(validation_decisions) == 0:
+        raise ValueError("Validation split is empty")
+    # Keep only training decisions whose label horizon ends before validation begins.
+    train_decisions = train_decisions[train_decisions + horizon < validation_decisions[0]]
+    if len(train_decisions) == 0:
+        raise ValueError("Training split is empty after leakage guard")
+    train = frame[frame.request_index.isin(train_decisions)].copy()
+    val = frame[frame.request_index.isin(validation_decisions)].copy()
+    return train, val, train_decisions, validation_decisions
+
+
 def main():
     args = parse_settings(argparse.ArgumentParser(description="Decision-tree evaluation"))
     out = results_dir(args.window, args.horizon)
@@ -48,14 +65,7 @@ def main():
     if missing:
         raise ValueError(f"Missing columns: {missing}")
 
-    decisions = np.sort(frame.request_index.unique())
-    split = int(len(decisions) * (1 - VALIDATION_RATIO))
-    train_decisions = decisions[:split]
-    validation_decisions = decisions[split:]
-    train_decisions = train_decisions[train_decisions + args.horizon < validation_decisions[0]]
-
-    train = frame[frame.request_index.isin(train_decisions)].copy()
-    val = frame[frame.request_index.isin(validation_decisions)].copy()
+    train, val, train_decisions, validation_decisions = chronological_split(frame, args.horizon)
     X_train, y_train = train[FEATURES], train[TARGET]
     X_val, y_val = val[FEATURES], val[TARGET]
 

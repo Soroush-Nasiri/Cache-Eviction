@@ -45,6 +45,7 @@ python3 -m models.decision_tree.tune grid -H 1000      # miss rate grid (tree pa
 python3 -m models.decision_tree.tune tail -H 1000      # miss rate by candidate count
 python3 -m models.decision_tree.tune final -H 1000     # 3 capacities, time, memory
 python3 -m models.decision_tree.inspect_tree -H 1000   # feature usage order in the fitted tree
+python3 -m models.decision_tree.make_report             # plots + leakage table + markdown/docx report
 ```
 
 Outputs go to `results/h<H>/`. `classifier_pipeline.joblib` comes from the internal 80/20 split of the training part; `decision_tree_pipeline.joblib` is trained on all training candidates and used for replay. Pass `-W 50000` to `build_dataset`, whose own default is 10000.
