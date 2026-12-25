@@ -1,0 +1,6 @@
+feature,importance,split_count,importance_rank,split_rank
+std_gap,0.704553407937,34,1,2
+frequency,0.187623430062,16,2,4
+seen_before_window,0.0657674999001,5,3,5
+mean_gap,0.0262034265916,42,4,1
+last_gap,0.0158522355096,33,5,3

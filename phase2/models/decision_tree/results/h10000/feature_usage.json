@@ -1,0 +1,20 @@
+{
+  "root_feature": "std_gap",
+  "root_threshold": 262.93365478515625,
+  "depth": 8,
+  "leaves": 131,
+  "importance_order": [
+    "std_gap",
+    "frequency",
+    "seen_before_window",
+    "mean_gap",
+    "last_gap"
+  ],
+  "split_order": [
+    "mean_gap",
+    "std_gap",
+    "last_gap",
+    "frequency",
+    "seen_before_window"
+  ]
+}

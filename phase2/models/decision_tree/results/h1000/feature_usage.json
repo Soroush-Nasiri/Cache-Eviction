@@ -1,0 +1,20 @@
+{
+  "root_feature": "frequency",
+  "root_threshold": 12.5,
+  "depth": 6,
+  "leaves": 54,
+  "importance_order": [
+    "frequency",
+    "std_gap",
+    "mean_gap",
+    "seen_before_window",
+    "last_gap"
+  ],
+  "split_order": [
+    "std_gap",
+    "mean_gap",
+    "frequency",
+    "last_gap",
+    "seen_before_window"
+  ]
+}
