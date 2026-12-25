@@ -1,0 +1,69 @@
+{
+  "split": "validation",
+  "window": 50000,
+  "horizon": 1000,
+  "criterion": "gini",
+  "class_weight": null,
+  "max_depth": 6,
+  "min_samples_leaf": 64,
+  "machine": "Windows-11-10.0.26300-SP0",
+  "results": [
+    {
+      "policy": "Tree",
+      "capacity": 512,
+      "miss_rate": 0.389915,
+      "block_miss_rates": [
+        0.39845,
+        0.39605,
+        0.3853,
+        0.38925,
+        0.38745,
+        0.3902,
+        0.3802,
+        0.3835,
+        0.3927,
+        0.39605
+      ],
+      "us_per_request": 36.74731150000298,
+      "peak_bytes": 21049944
+    },
+    {
+      "policy": "Tree",
+      "capacity": 1024,
+      "miss_rate": 0.35141,
+      "block_miss_rates": [
+        0.358,
+        0.357,
+        0.3473,
+        0.35175,
+        0.3499,
+        0.35175,
+        0.34325,
+        0.34475,
+        0.35545,
+        0.35495
+      ],
+      "us_per_request": 35.529529499999626,
+      "peak_bytes": 21118736
+    },
+    {
+      "policy": "Tree",
+      "capacity": 2048,
+      "miss_rate": 0.314715,
+      "block_miss_rates": [
+        0.3198,
+        0.31945,
+        0.31185,
+        0.3171,
+        0.31395,
+        0.31275,
+        0.3048,
+        0.31125,
+        0.31915,
+        0.31705
+      ],
+      "us_per_request": 30.48117349999302,
+      "peak_bytes": 21258536
+    }
+  ]
+}

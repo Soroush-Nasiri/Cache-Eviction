@@ -1,0 +1,4 @@
+horizon,train_rows,val_rows,train_decisions,val_decisions,train_last_request,val_first_request,horizon_guard_ok,decision_overlap
+100,50080,12528,3130,783,491917,492065,True,0
+1000,49872,12512,3117,782,490051,491183,True,0
+10000,48096,12304,3006,769,474334,484336,True,0

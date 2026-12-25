@@ -47,6 +47,9 @@ Place the [sample](../phase1/README.md) at `../phase1/twitter_cluster52.csv`. In
 | Measure the logistic policy | Run `python3 -m models.logistic_regression.tune tail` and then `python3 -m models.logistic_regression.tune final` | [Candidate sweep](models/logistic_regression/results/h1000/tail_size.csv) and [replay results](models/logistic_regression/results/h1000/replay_results.json) |
 | Redraw the logistic figures | `python3 -m models.logistic_regression.plot_results` | [Validation](models/logistic_regression/results/validation.png) and [tuning](models/logistic_regression/results/tuning.png) |
 | Prepare the decision tree | `python3 -m models.decision_tree.preprocessing` | [Counts of missing values and genuine zeros](models/decision_tree/) |
+| Evaluate decision tree classifier | `python3 -m models.decision_tree.train -H 1000` | `models/decision_tree/results/h1000/{metrics.csv,validation_predictions.csv}` |
+| Tune decision tree cache policy | `python3 -m models.decision_tree.tune grid -H 1000`, then `tail`, then `final` | `models/decision_tree/results/h1000/{tuning.csv,tail_size.csv,replay_results.json}` |
+| Inspect feature usage in the fitted tree | `python3 -m models.decision_tree.inspect_tree -H 1000` | `models/decision_tree/results/h1000/{feature_usage.csv,feature_usage.json}` |
 | Redraw the classical baseline plot | `python3 -m models.lru_lfu.plot_results` | [Validation figure](models/lru_lfu/validation.png) from the saved JSON |
 
 The [logistic run guide](models/logistic_regression/#reproduce-the-saved-experiments) includes all three horizons. Classifier diagnostics use an internal chronological holdout within the first 600,000 requests. Cache miss rates use the next 200,000 requests. The `final` command measures the chosen configuration on validation and never opens the test suffix.

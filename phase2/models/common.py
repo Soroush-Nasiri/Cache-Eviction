@@ -54,6 +54,7 @@ class CandidatePreprocessor(TransformerMixin, BaseEstimator):
 def write_outputs(module_file, frame, transformed, stats):
     """Keep row-level data local. Publish aggregate parameters and counts."""
     folder = Path(module_file).resolve().parent
+    root = folder.parents[1]
     out = folder / "results"
     out.mkdir(exist_ok=True)
     stats.index.name = "feature"
@@ -64,5 +65,12 @@ def write_outputs(module_file, frame, transformed, stats):
     local = folder / "data"
     local.mkdir(exist_ok=True)
     table.to_csv(local / "train.csv", index=False)
-    print(f"{len(table):,} rows saved to {local / 'train.csv'}")
+
+    def _short(path):
+        try:
+            return path.relative_to(root)
+        except ValueError:
+            return path
+
+    print(f"{len(table):,} rows saved to {_short(local / 'train.csv')}")
     return out

@@ -162,13 +162,20 @@ def build(trace, window, horizon, *, ml=False):
     if ml:
         summary["features"] = ML_FEATURES
     profile.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+
+    def _short(path):
+        try:
+            return path.relative_to(ROOT)
+        except ValueError:
+            return path
+
     if ml:
         out = analysis_folder(window, horizon)
         out.mkdir(exist_ok=True, parents=True)
         (out / "profile.json").write_text(
             json.dumps({**summary, "features": SELECTED_FEATURES}, indent=2) + "\n", encoding="utf-8")
-        print(selected)
-    print(f"{decisions} decisions, {decisions * TAIL_SIZE} rows\n{table}\n{profile}")
+        print(_short(selected))
+    print(f"{decisions} decisions, {decisions * TAIL_SIZE} rows\n{_short(table)}\n{_short(profile)}")
 
 
 if __name__ == "__main__":
