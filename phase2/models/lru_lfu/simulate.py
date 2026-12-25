@@ -17,9 +17,15 @@ import statistics
 import time
 import tracemalloc
 
-from policies import POLICIES
+if __package__:
+    from .policies import POLICIES
+else:  # Preserve the standalone simulator CLI and its standard-library tests.
+    from policies import POLICIES
 
 
+TOTAL_REQUESTS = 1_000_000
+CAPACITIES = (512, 1024, 2048)
+REPEATS = 5
 HEADERS = {
     ("time", "object", "size", "next_access_vtime"),
     ("time", "object", "size", "next"),
@@ -98,12 +104,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("trace", help="CSV or CSV.gz trace")
-    ap.add_argument("--total-requests", type=int, default=1_000_000,
+    ap.add_argument("--total-requests", type=int, default=TOTAL_REQUESTS,
                     help="full trace length (default: 1000000 for Cluster 52)")
-    ap.add_argument("--capacities", type=int, nargs="+", default=[512, 1024, 2048])
+    ap.add_argument("--capacities", type=int, nargs="+", default=CAPACITIES)
     ap.add_argument("--policies", nargs="+", choices=POLICIES, default=list(POLICIES))
     ap.add_argument("--split", choices=["validation", "test"], default="validation")
-    ap.add_argument("--repeats", type=int, default=5, help="timing runs (median)")
+    ap.add_argument("--repeats", type=int, default=REPEATS, help="timing runs (median)")
     ap.add_argument("--out", default="results.json")
     args = ap.parse_args()
     if args.repeats < 1 or min(args.capacities) < 1:

@@ -1,0 +1,9 @@
+C,class_weight,miss_rate
+0.01,None,0.352095
+0.1,None,0.352075
+1.0,None,0.352075
+10.0,None,0.352075
+0.01,balanced,0.352145
+0.1,balanced,0.352125
+1.0,balanced,0.352125
+10.0,balanced,0.352125

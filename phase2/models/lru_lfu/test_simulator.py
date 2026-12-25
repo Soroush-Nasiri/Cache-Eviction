@@ -9,8 +9,12 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from policies import LFU, LRU
-from simulate import load_trace, main, replay, split_bounds
+if __package__:
+    from .policies import LFU, LRU
+    from .simulate import load_trace, main, replay, split_bounds
+else:
+    from policies import LFU, LRU
+    from simulate import load_trace, main, replay, split_bounds
 
 
 def brute_force(seq, capacity, lfu):

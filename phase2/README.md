@@ -2,7 +2,7 @@
 
 **[Five-feature analysis](results/five_features/)** · **[Logistic regression](models/logistic_regression/)** · **[Decision tree](models/decision_tree/)** · **[LRU and LFU](models/lru_lfu/)**
 
-We use the original Cluster 52 sample with a history of 50,000 requests and a prediction horizon of 1,000 requests. Both learning algorithms have the same 62,496 training candidates, labels and five predictors. The model folders contain separate preprocessing code and diagnostics. Neither classifier has been trained on the trace.
+We use the original Cluster 52 sample with a history of 50,000 requests and a prediction horizon of 1,000 requests. The shared table has 62,496 training candidates and five predictors. Logistic regression has been fitted and evaluated on the validation stream. Decision tree preprocessing is ready for training.
 
 ## Map to the Phase 2 report
 
@@ -10,8 +10,8 @@ We use the original Cluster 52 sample with a history of 50,000 requests and a pr
 | --- | --- | --- |
 | 2 · Problem and data | [Phase 1 context](../phase1/README.md), [four-feature pilot](results/pilot/), [window sweep](results/window_sweep/), [eight features](results/eight_features/), [selected five](results/five_features/) | 1–3 |
 | 3 · Related work | The original literature discussion and references are in the Phase 1 proposal. The Phase 2 review remains to be written. | 3 |
-| 4 · Baseline implementation | [Candidate extraction](src/build_dataset.py), [LRU and LFU](models/lru_lfu/), [logistic preprocessing](models/logistic_regression/) and [tree preprocessing](models/decision_tree/) | 3 |
-| 5 · Evaluation | [Validation replay](models/lru_lfu/results.json) for the classical baselines and [training diagnostics](results/five_features/). Learned policy evaluation is pending. | 5 |
+| 4 · Baseline implementation | [Candidate extraction](src/build_dataset.py), [LRU and LFU](models/lru_lfu/), [logistic training and policy](models/logistic_regression/) and [tree preprocessing](models/decision_tree/) | 3 |
+| 5 · Evaluation | [LRU and LFU](models/lru_lfu/results.json), [logistic validation replay](models/logistic_regression/results/h1000/replay_results.json) and [training diagnostics](results/five_features/). | 5 |
 | 6–7 · Contributions and references | See the Phase 1 team plan and trace citation. Record actual Phase 2 contributions and references in the final report. | 3, 6 |
 
 The weighted tree in proposal section 4 belongs to the later experiment. The current inputs do not include a training weight.
@@ -32,7 +32,7 @@ Phase 1 already summarized the full sample. Document this exposure when choosing
 
 ## Run from this directory
 
-Place the [sample](../phase1/README.md) at `../phase1/twitter_cluster52.csv`. Install the pinned packages with `python3 -m pip install -r requirements-analysis.txt` in a Python 3.13 environment. Run `python3 -m src.reproduce` for the full analysis or use individual commands below.
+Place the [sample](../phase1/README.md) at `../phase1/twitter_cluster52.csv`. Install the pinned packages with `python3 -m pip install -r requirements-analysis.txt` in a Python 3.13 environment. Run `python3 -m src.reproduce` for the training analyses and preprocessing. Model fitting and replay use the separate commands below.
 
 | Task | Command | Output |
 | --- | --- | --- |
@@ -42,8 +42,14 @@ Place the [sample](../phase1/README.md) at `../phase1/twitter_cluster52.csv`. In
 | Analyze the five predictors | `python3 -m src.analyze_features` then `python3 -m src.mutual_information` | [CSVs, PNGs and interpretation](results/five_features/) |
 | Revisit the eight-feature study | Add `--full` to both analysis commands, then run `python3 -m src.preprocessing` | [Earlier analysis](results/eight_features/) |
 | Prepare logistic regression | `python3 -m models.logistic_regression.preprocessing` | [Training moments and skewness](models/logistic_regression/) |
+| Check logistic classification within training | `python3 -m models.logistic_regression.train -H 1000` | [Internal holdout metrics](models/logistic_regression/results/h1000/metrics.csv) |
+| Tune the cache policy | `python3 -m models.logistic_regression.tune grid -H 1000` | [Validation miss rates](models/logistic_regression/results/h1000/tuning.csv) |
+| Measure the logistic policy | Run `python3 -m models.logistic_regression.tune tail` and then `python3 -m models.logistic_regression.tune final` | [Candidate sweep](models/logistic_regression/results/h1000/tail_size.csv) and [replay results](models/logistic_regression/results/h1000/replay_results.json) |
+| Redraw the logistic figures | `python3 -m models.logistic_regression.plot_results` | [Validation](models/logistic_regression/results/validation.png) and [tuning](models/logistic_regression/results/tuning.png) |
 | Prepare the decision tree | `python3 -m models.decision_tree.preprocessing` | [Counts of missing values and genuine zeros](models/decision_tree/) |
 | Redraw the classical baseline plot | `python3 -m models.lru_lfu.plot_results` | [Validation figure](models/lru_lfu/validation.png) from the saved JSON |
+
+The [logistic run guide](models/logistic_regression/#reproduce-the-saved-experiments) includes all three horizons. Classifier diagnostics use an internal chronological holdout within the first 600,000 requests. Cache miss rates use the next 200,000 requests. The `final` command measures the chosen configuration on validation and never opens the test suffix.
 
 Each preprocessor writes `data/train.csv` inside its own model folder. The raw and transformed tables stay local. Keep `object_id` as a string to preserve large identifiers. Use only `SELECTED_FEATURES` from [the schema](src/build_dataset.py) as model inputs. The two metadata columns identify candidates. The target is `label`.
 
@@ -51,7 +57,7 @@ Each preprocessor writes `data/train.csv` inside its own model folder. The raw a
 
 ```sh
 python3 -m unittest discover -s tests -v
-(cd models/lru_lfu && python3 -m unittest -v)
+python3 -m unittest models.lru_lfu.test_simulator -v
 ```
 
-Train the two classifiers separately in the next step. For validation, let each policy maintain its own cache, score its 16 oldest residents, evict the lowest-scoring candidate and break ties by LRU. Compare miss rate, time per request and memory at the same capacities as the classical baselines. The current horizon is a working setting, pending the proposal’s validation sweep.
+The next experiment is the equal-weight decision tree. Use the same candidate tables, warm-up, validation stream, capacities and tie rule as logistic regression. Compare cache miss rates at a shared horizon. Collect timing and memory for all policies on the same machine and Python environment.

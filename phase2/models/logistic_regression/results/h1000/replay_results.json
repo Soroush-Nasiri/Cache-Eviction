@@ -1,0 +1,84 @@
+{
+  "split": "validation",
+  "window": 50000,
+  "horizon": 1000,
+  "warmup": 600000,
+  "tail_size": 16,
+  "repeats": 5,
+  "C": 1.0,
+  "class_weight": null,
+  "python": "3.13.5",
+  "coefficients": {
+    "frequency": 1.0343633432344908,
+    "last_gap": 0.054488108647927434,
+    "mean_gap": 0.39037337312148185,
+    "std_gap": -0.10080883851409386,
+    "seen_before_window": 0.8874275785846416
+  },
+  "machine": "macOS-26.3-arm64-arm-64bit-Mach-O",
+  "results": [
+    {
+      "policy": "LogReg",
+      "capacity": 512,
+      "misses": 77926,
+      "requests": 200000,
+      "miss_rate": 0.38963,
+      "block_miss_rates": [
+        0.39925,
+        0.39655,
+        0.38545,
+        0.38895,
+        0.38605,
+        0.3895,
+        0.3785,
+        0.38335,
+        0.3924,
+        0.3963
+      ],
+      "us_per_request": 3.9607618749960243,
+      "peak_bytes": 21048512
+    },
+    {
+      "policy": "LogReg",
+      "capacity": 1024,
+      "misses": 70411,
+      "requests": 200000,
+      "miss_rate": 0.352055,
+      "block_miss_rates": [
+        0.3596,
+        0.3587,
+        0.3481,
+        0.35195,
+        0.35065,
+        0.3526,
+        0.3433,
+        0.34535,
+        0.35515,
+        0.35515
+      ],
+      "us_per_request": 3.5131974999967497,
+      "peak_bytes": 21118544
+    },
+    {
+      "policy": "LogReg",
+      "capacity": 2048,
+      "misses": 62890,
+      "requests": 200000,
+      "miss_rate": 0.31445,
+      "block_miss_rates": [
+        0.32055,
+        0.3196,
+        0.3111,
+        0.3163,
+        0.3124,
+        0.31325,
+        0.30395,
+        0.31155,
+        0.3195,
+        0.3163
+      ],
+      "us_per_request": 3.3125397899993914,
+      "peak_bytes": 21257176
+    }
+  ]
+}
