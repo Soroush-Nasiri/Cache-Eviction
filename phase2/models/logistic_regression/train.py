@@ -1,9 +1,9 @@
+"""Internal classifier diagnostics on a chronological subset of training decisions."""
 
 import argparse
 from pathlib import Path
 
 import joblib
-import numpy as np
 import pandas as pd
 
 from sklearn.pipeline import Pipeline
@@ -20,23 +20,16 @@ from sklearn.metrics import (
 )
 
 from src.analyze_features import load_training_table
-from src.build_dataset import HORIZON, TRAIN_SIZE, WINDOW
+from src.build_dataset import HORIZON, SELECTED_FEATURES, TRAIN_SIZE, WINDOW
 from models.logistic_regression.preprocessing import LogisticPreprocessor
 
 
 ROOT = Path(__file__).resolve().parent
 RESULTS_DIR = ROOT / "results"
 
-FEATURES = [
-    "frequency",
-    "last_gap",
-    "mean_gap",
-    "std_gap",
-    "seen_before_window",
-]
-
+FEATURES = list(SELECTED_FEATURES)
 TARGET = "label"
-VALIDATION_RATIO = 0.2
+INTERNAL_VALIDATION_RATIO = 0.2
 
 
 def results_dir(window, horizon):
@@ -54,73 +47,49 @@ def parse_settings(parser):
     return args
 
 
+def split_decisions(frame, horizon):
+    """Keep groups intact and exclude training labels reaching the first holdout miss."""
+    indices = frame["request_index"]
+    decisions = indices.drop_duplicates().sort_values()
+    cut = int(len(decisions) * (1 - INTERNAL_VALIDATION_RATIO))
+    if cut == 0 or horizon < 1:
+        raise ValueError("Need a positive horizon and at least two decisions")
+    first = decisions.iloc[cut]
+    train = frame.loc[indices + horizon < first]
+    if train.empty:
+        raise ValueError("No complete training label window before the internal holdout")
+    return train, frame.loc[indices >= first]
+
+
+def fit(frame, C=1.0, class_weight=None):
+    """Use the same raw feature pipeline for diagnostics and policy tuning."""
+    pipeline = Pipeline([
+        ("preprocessor", LogisticPreprocessor(features=FEATURES)),
+        ("classifier", LogisticRegression(
+            C=C, class_weight=class_weight, max_iter=2000, solver="lbfgs",
+        )),
+    ])
+    return pipeline.fit(frame[FEATURES], frame[TARGET])
+
+
 def main():
-    args = parse_settings(argparse.ArgumentParser(description="Classifier evaluation"))
+    args = parse_settings(argparse.ArgumentParser(description=__doc__))
     out = results_dir(args.window, args.horizon)
     out.mkdir(parents=True, exist_ok=True)
-
-    # Load the raw candidate dataset.
     df, _ = load_training_table(args.window, args.horizon)
-
-    required_columns = FEATURES + [
-        TARGET,
-        "request_index",
-        "object_id",
-    ]
-    missing_columns = set(required_columns) - set(df.columns)
-
-    if missing_columns:
-        raise ValueError(f"Missing columns: {missing_columns}")
-
-    # Split chronologically by eviction decisions.
-    # Candidates from the same decision must stay together.
-    decision_indices = np.sort(df["request_index"].unique())
-
-    split_position = int(
-        len(decision_indices) * (1 - VALIDATION_RATIO)
-    )
-
-    train_decisions = decision_indices[:split_position]
-    validation_decisions = decision_indices[split_position:]
-
-    # A training label looks H requests ahead. Drop decisions whose label
-    # window reaches the first validation decision.
-    train_decisions = train_decisions[
-        train_decisions + args.horizon < validation_decisions[0]
-    ]
-
-    train_df = df[df["request_index"].isin(train_decisions)].copy()
-    val_df = df[df["request_index"].isin(validation_decisions)].copy()
-
-    X_train = train_df[FEATURES]
-    y_train = train_df[TARGET]
-
+    train_df, val_df = split_decisions(df, args.horizon)
     X_val = val_df[FEATURES]
     y_val = val_df[TARGET]
 
     print(f"Training rows:       {len(train_df):,}")
-    print(f"Validation rows:     {len(val_df):,}")
-    print(f"Training decisions:  {len(train_decisions):,}")
-    print(f"Validation decisions:{len(validation_decisions):,}")
-    print(f"Positive rate (train): {y_train.mean():.4f}")
-    print(f"Positive rate (val):   {y_val.mean():.4f}")
+    print(f"Internal holdout:    {len(val_df):,}")
+    print(f"Excluded rows:       {len(df) - len(train_df) - len(val_df):,}")
+    print(f"Training decisions:  {train_df.request_index.nunique():,}")
+    print(f"Holdout decisions:   {val_df.request_index.nunique():,}")
+    print(f"Positive rate (train): {train_df[TARGET].mean():.4f}")
+    print(f"Positive rate (holdout): {y_val.mean():.4f}")
 
-    # Preprocessing is fitted only on the training data.
-    pipeline = Pipeline([
-        ("preprocessor", LogisticPreprocessor(features=FEATURES)),
-        (
-            "classifier",
-            LogisticRegression(
-                C=1.0,
-                max_iter=2000,
-                solver="lbfgs",
-            ),
-        ),
-    ])
-
-    pipeline.fit(X_train, y_train)
-
-    # Predict probabilities on the untouched validation data.
+    pipeline = fit(train_df)
     probabilities = pipeline.predict_proba(X_val)[:, 1]
     predictions = (probabilities >= 0.5).astype(int)
 
@@ -143,7 +112,7 @@ def main():
         ),
     }
 
-    print("\nValidation results")
+    print("\nInternal validation results")
     print("-" * 35)
 
     for name, value in metrics.items():

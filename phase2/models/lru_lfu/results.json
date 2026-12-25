@@ -1,11 +1,11 @@
 {
-  "trace": "twitter_cluster52.csv",
+  "trace": "../phase1/twitter_cluster52.csv",
   "split": "validation",
   "total_requests": 1000000,
   "warmup": 600000,
   "repeats": 5,
-  "python": "3.14.10",
-  "machine": "Linux-7.3.8-1-cachyos-x86_64-with-glibc2.44",
+  "python": "3.13.5",
+  "machine": "macOS-26.3-arm64-arm-64bit-Mach-O",
   "results": [
     {
       "policy": "LRU",
@@ -25,8 +25,8 @@
         0.406,
         0.4078
       ],
-      "us_per_request": 0.1990194000018164,
-      "peak_bytes": 106928
+      "us_per_request": 0.11228104000110761,
+      "peak_bytes": 106976
     },
     {
       "policy": "LFU",
@@ -46,8 +46,8 @@
         0.54145,
         0.5328
       ],
-      "us_per_request": 0.5976168750021316,
-      "peak_bytes": 234640
+      "us_per_request": 0.32806229000016174,
+      "peak_bytes": 237856
     },
     {
       "policy": "LRU",
@@ -67,8 +67,8 @@
         0.3623,
         0.3623
       ],
-      "us_per_request": 0.19796181499714294,
-      "peak_bytes": 213352
+      "us_per_request": 0.10796270499668026,
+      "peak_bytes": 213400
     },
     {
       "policy": "LFU",
@@ -88,8 +88,8 @@
         0.4953,
         0.48495
       ],
-      "us_per_request": 0.631802279999647,
-      "peak_bytes": 419320
+      "us_per_request": 0.3401756250013932,
+      "peak_bytes": 422408
     },
     {
       "policy": "LRU",
@@ -109,8 +109,8 @@
         0.3227,
         0.3199
       ],
-      "us_per_request": 0.19326495500081364,
-      "peak_bytes": 426304
+      "us_per_request": 0.1093266699990636,
+      "peak_bytes": 426352
     },
     {
       "policy": "LFU",
@@ -130,8 +130,8 @@
         0.45025,
         0.4375
       ],
-      "us_per_request": 0.6358296500002325,
-      "peak_bytes": 763928
+      "us_per_request": 0.34640229000160616,
+      "peak_bytes": 767048
     }
   ]
 }

@@ -29,11 +29,17 @@ consecutive blocks of the measured part.
 ## Validation summary
 
 At 1,024 slots the measured miss rates were 35.845% for LRU and 48.9515%
-for LFU. [The original run](results.json) also records timing and memory
-on the team's machine. Compare timing across policies on the same machine.
+for LFU. [The saved measurements](results.json) include timing and memory.
+For a comparison with [logistic regression](../logistic_regression/), use the same
+machine and Python environment for all policies. From `phase2/`, run the simulator
+as a module to refresh the baseline JSON and chart.
+
+```sh
+python3 -m models.lru_lfu.simulate ../phase1/twitter_cluster52.csv --out models/lru_lfu/results.json
+python3 -m models.lru_lfu.plot_results
+```
 
 ![Miss rates at three capacities and across ten validation blocks](validation.png)
 
-From `phase2/`, use `python3 -m models.lru_lfu.plot_results` to redraw the PNG
-with Matplotlib from the saved measurements. Replaying the simulator replaces
-`results.json` unless you pass a different `--out` path.
+The plot command uses Matplotlib. Pass a different `--out` path to the
+simulator to keep the saved results unchanged.

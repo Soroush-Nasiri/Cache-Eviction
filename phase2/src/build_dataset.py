@@ -24,6 +24,7 @@ ML_COLUMNS = ("request_index", "object_id", *ML_FEATURES, "label")
 SELECTED_FEATURES = ("frequency", "last_gap", "mean_gap", "std_gap", "seen_before_window")
 SELECTED_COLUMNS = ("request_index", "object_id", *SELECTED_FEATURES, "label")
 WINDOW, HORIZON = 50_000, 1_000
+HORIZONS = (100, HORIZON, 10_000)
 
 
 def analysis_folder(window, horizon, *, full=False):

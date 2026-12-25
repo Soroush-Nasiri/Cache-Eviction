@@ -2,6 +2,8 @@
 twitter_cluster52.csv*
 /phase2/data/
 /phase2/models/*/data/
+*.joblib
+validation_predictions.csv
 .venv/
 __pycache__/
 *.py[cod]

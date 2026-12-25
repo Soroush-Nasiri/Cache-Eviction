@@ -7,17 +7,19 @@ one with the lowest score. Ties go to the least recently used candidate.
 from collections import OrderedDict, deque
 from math import log1p, sqrt
 
-from models.logistic_regression.train import FEATURES
-from src.build_dataset import TAIL_SIZE, WINDOW
+from src.build_dataset import SELECTED_FEATURES, TAIL_SIZE, WINDOW
 
 
 class LogisticPolicy:
     name = "LogReg"
 
     def __init__(self, capacity, pipeline, tail_size=TAIL_SIZE, window=WINDOW):
+        if min(capacity, tail_size, window) < 1:
+            raise ValueError("capacity, tail_size and window must be positive")
         prep = pipeline.named_steps["preprocessor"]
         clf = pipeline.named_steps["classifier"]
-        if list(prep.columns_) != FEATURES or prep.numeric_ != FEATURES[:4]:
+        if (tuple(prep.columns_) != SELECTED_FEATURES
+                or tuple(prep.numeric_) != SELECTED_FEATURES[:4]):
             raise ValueError("The fast scorer expects the five team features")
         self.center = [float(v) for v in prep.scaler_.mean_]
         self.scale = [float(v) for v in prep.scaler_.scale_]

@@ -10,36 +10,30 @@ import argparse
 import json
 import platform
 import statistics
-import sys
 from functools import partial
-from pathlib import Path
 
 import joblib
 import pandas as pd
-from sklearn.linear_model import LogisticRegression
-from sklearn.pipeline import Pipeline
 
 from models.logistic_regression.policy import LogisticPolicy
-from models.logistic_regression.preprocessing import LogisticPreprocessor
-from models.logistic_regression.train import FEATURES, parse_settings, results_dir
+from models.logistic_regression.train import FEATURES, fit, parse_settings, results_dir
+from models.lru_lfu.simulate import (
+    CAPACITIES, REPEATS, TOTAL_REQUESTS, load_trace, peak_memory, replay, split_bounds,
+)
 from src.analyze_features import load_training_table
-from src.build_dataset import TRACE, TRAIN_SIZE
+from src.build_dataset import CAPACITY, TAIL_SIZE, TRACE, TRAIN_SIZE
 
-ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT.parent / "lru_lfu"))
-from simulate import load_trace, peak_memory, replay  # noqa: E402
-
-VAL_END = 800_000
 C_VALUES = [0.01, 0.1, 1, 10]
 CLASS_WEIGHTS = [None, "balanced"]
 
 
-def fit(frame, C, class_weight):
-    pipeline = Pipeline([
-        ("preprocessor", LogisticPreprocessor(features=FEATURES)),
-        ("classifier", LogisticRegression(C=C, class_weight=class_weight, max_iter=2000)),
-    ])
-    return pipeline.fit(frame[FEATURES], frame["label"])
+def validation_stream(trace):
+    """Use the classical simulator's split and stop before the test suffix."""
+    start, end = split_bounds(TOTAL_REQUESTS, "validation")
+    if start != TRAIN_SIZE:
+        raise ValueError("Training table and replay disagree on the split boundary")
+    ids = load_trace(trace, limit=end)
+    return ids[:start], ids[start:]
 
 
 def main():
@@ -50,11 +44,10 @@ def main():
     out = results_dir(window, args.horizon)
     out.mkdir(parents=True, exist_ok=True)
     frame, _ = load_training_table(window, args.horizon)
-    ids = load_trace(TRACE, limit=VAL_END)
-    warmup, measured = ids[:TRAIN_SIZE], ids[TRAIN_SIZE:]
+    warmup, measured = validation_stream(TRACE)
 
-    def miss_rate(pipeline, capacity=1024, tail_size=16):
-        policy = LogisticPolicy(capacity, pipeline, tail_size, window)
+    def miss_rate(pipeline, tail_size=TAIL_SIZE):
+        policy = LogisticPolicy(CAPACITY, pipeline, tail_size, window)
         misses, _, _ = replay(policy, warmup, measured)
         return sum(misses) / len(measured)
 
@@ -76,22 +69,24 @@ def main():
     model = fit(frame, C, class_weight)
     joblib.dump(model, out / "logistic_regression_pipeline.joblib")
 
-    # 2. Number of candidates (extra check, the team setting stays 16)
+    # 2. Candidate count sensitivity. Keep the shared setting for final replay.
     if stage == "tail":
         tails = [{"tail_size": k, "miss_rate": miss_rate(model, tail_size=k)}
-                 for k in (1, 4, 8, 16, 32, 64)]
+                 for k in sorted({1, 4, 8, TAIL_SIZE, 32, 64})]
         pd.DataFrame(tails).to_csv(out / "tail_size.csv", index=False)
         print(tails)
         return
 
     # 3. Final measurements of the chosen model
     results = []
-    for capacity in (512, 1024, 2048):
+    ids = warmup + measured
+    for capacity in CAPACITIES:
         make = partial(LogisticPolicy, pipeline=model, window=window)
-        runs = [replay(make(capacity), warmup, measured) for _ in range(5)]
+        runs = [replay(make(capacity), warmup, measured) for _ in range(REPEATS)]
         misses, sizes, _ = runs[0]
         results.append({
             "policy": "LogReg", "capacity": capacity,
+            "misses": sum(misses), "requests": len(measured),
             "miss_rate": sum(misses) / len(measured),
             "block_miss_rates": [m / s for m, s in zip(misses, sizes)],
             "us_per_request": statistics.median(r[2] for r in runs) / len(measured) * 1e6,
@@ -100,7 +95,9 @@ def main():
         print({k: v for k, v in results[-1].items() if k != "block_miss_rates"}, flush=True)
     coefficients = dict(zip(FEATURES, model.named_steps["classifier"].coef_[0].tolist()))
     (out / "replay_results.json").write_text(json.dumps({
-        "split": "validation", "window": window, "horizon": args.horizon, "C": C, "class_weight": class_weight,
+        "split": "validation", "window": window, "horizon": args.horizon,
+        "warmup": len(warmup), "tail_size": TAIL_SIZE, "repeats": REPEATS,
+        "C": C, "class_weight": class_weight, "python": platform.python_version(),
         "coefficients": coefficients, "machine": platform.platform(),
         "results": results}, indent=2) + "\n")
     print(coefficients)
