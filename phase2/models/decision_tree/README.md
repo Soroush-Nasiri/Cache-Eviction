@@ -33,3 +33,18 @@ X_next = prep.transform(raw_candidates)
 ```
 
 The transformer fixes the five-column order and has no distribution parameters to estimate. Keep `raw_train["label"]` separate. The CLI writes `models/decision_tree/data/train.csv` locally with identifiers, the five transformed columns and the label. Select only the five predictor columns from that export and skip further preprocessing. This step leaves the tree untrained.
+
+## Replay, tuning and horizons
+
+`policy.py` plugs the fitted model into the cache. Run from `phase2/`, with the trace at `../phase1/twitter_cluster52.csv`. Repeat for H = 100, 1000 and 10000:
+
+```sh
+python3 -m src.build_dataset --ml -W 50000 -H 1000     # training table
+python3 -m models.decision_tree.train -H 1000          # classifier metrics
+python3 -m models.decision_tree.tune grid -H 1000      # miss rate grid (tree params)
+python3 -m models.decision_tree.tune tail -H 1000      # miss rate by candidate count
+python3 -m models.decision_tree.tune final -H 1000     # 3 capacities, time, memory
+python3 -m models.decision_tree.inspect_tree -H 1000   # feature usage order in the fitted tree
+```
+
+Outputs go to `results/h<H>/`. `classifier_pipeline.joblib` comes from the internal 80/20 split of the training part; `decision_tree_pipeline.joblib` is trained on all training candidates and used for replay. Pass `-W 50000` to `build_dataset`, whose own default is 10000.

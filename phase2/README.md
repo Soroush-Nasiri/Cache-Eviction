@@ -43,6 +43,9 @@ Place the [sample](../phase1/README.md) at `../phase1/twitter_cluster52.csv`. In
 | Revisit the eight-feature study | Add `--full` to both analysis commands, then run `python3 -m src.preprocessing` | [Earlier analysis](results/eight_features/) |
 | Prepare logistic regression | `python3 -m models.logistic_regression.preprocessing` | [Training moments and skewness](models/logistic_regression/) |
 | Prepare the decision tree | `python3 -m models.decision_tree.preprocessing` | [Counts of missing values and genuine zeros](models/decision_tree/) |
+| Evaluate decision tree classifier | `python3 -m models.decision_tree.train -H 1000` | `models/decision_tree/results/h1000/{metrics.csv,validation_predictions.csv}` |
+| Tune decision tree cache policy | `python3 -m models.decision_tree.tune grid -H 1000`, then `tail`, then `final` | `models/decision_tree/results/h1000/{tuning.csv,tail_size.csv,replay_results.json}` |
+| Inspect feature usage in the fitted tree | `python3 -m models.decision_tree.inspect_tree -H 1000` | `models/decision_tree/results/h1000/{feature_usage.csv,feature_usage.json}` |
 | Redraw the classical baseline plot | `python3 -m models.lru_lfu.plot_results` | [Validation figure](models/lru_lfu/validation.png) from the saved JSON |
 
 Each preprocessor writes `data/train.csv` inside its own model folder. The raw and transformed tables stay local. Keep `object_id` as a string to preserve large identifiers. Use only `SELECTED_FEATURES` from [the schema](src/build_dataset.py) as model inputs. The two metadata columns identify candidates. The target is `label`.
