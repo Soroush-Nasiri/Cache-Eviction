@@ -1,0 +1,3 @@
+model,window,horizon,capacity,candidates,validation_requests,misses,incomplete,evictions,early_returns,returns,early_rate,return_rate
+Logistic regression,50000,1000,1024,16,200000,70411,342,70069,331,2798,0.00472391499807,0.0399320669626
+Decision tree,50000,1000,1024,16,200000,70282,341,69941,319,2740,0.00456098711771,0.0391758768105
