@@ -1,0 +1,7 @@
+policy,horizon,window,capacity,tail_size,requests,misses,miss_rate,gain_vs_lru_pp,class_weight,C,criterion,max_depth,min_samples_leaf
+Logistic regression,100,50000,1024,16,200000,70408,0.35204,0.641,None,1,,,
+Logistic regression,1000,50000,1024,16,200000,70411,0.352055,0.6395,None,1,,,
+Logistic regression,10000,50000,1024,16,200000,70415,0.352075,0.6375,None,0.1,,,
+Decision tree,100,50000,1024,16,200000,70711,0.353555,0.4895,None,,gini,6,64
+Decision tree,1000,50000,1024,16,200000,70282,0.35141,0.704,None,,gini,6,64
+Decision tree,10000,50000,1024,16,200000,70271,0.351355,0.7095,None,,entropy,8,64

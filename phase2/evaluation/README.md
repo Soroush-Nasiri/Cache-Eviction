@@ -1,4 +1,10 @@
-# Eviction error analysis
+# Phase 2 evaluation
+
+**[All four baselines and error analysis](results/)** · [Main comparison](results/tables/baselines.csv) · [Reproduction guide](../README.md#run-from-this-directory)
+
+Use `python3 run_all.py --summary-only` from `phase2/` to rebuild the shared comparison from saved measurements. The [comparison script](compare_baselines.py) checks run settings, capacities, tuning grids, candidate sweeps and block totals. [Plotting code](plot_comparison.py) and the [results index](results_index.py) use those same tables.
+
+## Eviction error analysis
 
 Phase 2, section 5 · [Validation overview](results/tables/summary.csv) · [Figures](results/figures/) · [All tables](results/tables/)
 
