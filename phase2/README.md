@@ -11,7 +11,7 @@ We use the original Cluster 52 sample with a history of 50,000 requests and a pr
 | 2 · Problem and data | [Phase 1 context](../phase1/README.md), [four-feature pilot](results/pilot/), [window sweep](results/window_sweep/), [eight features](results/eight_features/), [selected five](results/five_features/) | 1–3 |
 | 3 · Related work | The original literature discussion and references are in the Phase 1 proposal. The Phase 2 review remains to be written. | 3 |
 | 4 · Baseline implementation | [Candidate extraction](src/build_dataset.py), [LRU and LFU](models/lru_lfu/), [logistic training and policy](models/logistic_regression/) and [decision tree training and policy](models/decision_tree/) | 3 |
-| 5 · Evaluation | [LRU and LFU](models/lru_lfu/results.json), [logistic validation replay](models/logistic_regression/results/h1000/replay_results.json), [tree validation](models/decision_tree/results/summary/final_report.md) and [training diagnostics](results/five_features/). | 5 |
+| 5 · Evaluation | [LRU and LFU](models/lru_lfu/results.json), [logistic validation replay](models/logistic_regression/results/h1000/replay_results.json), [tree validation](models/decision_tree/results/summary/final_report.md) and [training diagnostics](results/five_features/). [Eviction error analysis](evaluation/) covers both learned policies. | 5 |
 | 6–7 · Contributions and references | See the Phase 1 team plan and trace citation. Record actual Phase 2 contributions and references in the final report. | 3, 6 |
 
 The weighted tree in proposal section 4 belongs to the later experiment. The current inputs do not include a training weight.
@@ -51,6 +51,7 @@ Place the [sample](../phase1/README.md) at `../phase1/twitter_cluster52.csv`. In
 | Tune decision tree cache policy | `python3 -m models.decision_tree.tune grid -H 1000`, then `tail`, then `final` | `models/decision_tree/results/h1000/{tuning.csv,tail_size.csv,replay_results.json}` |
 | Inspect feature usage in the fitted tree | `python3 -m models.decision_tree.inspect_tree -H 1000` | `models/decision_tree/results/h1000/{feature_usage.csv,feature_usage.json}` |
 | Summarize all three tree horizons | `python3 -m models.decision_tree.make_report` | [Tables, plots and split checks](models/decision_tree/results/summary/) |
+| Analyze eviction errors for both models | `python3 -m evaluation.error_analysis` | [Return distances, feature groups, stability and ranking](evaluation/) |
 | Redraw the classical baseline plot | `python3 -m models.lru_lfu.plot_results` | [Validation figure](models/lru_lfu/validation.png) from the saved JSON |
 
 Follow the [logistic](models/logistic_regression/#reproduce-the-saved-experiments) and [tree](models/decision_tree/#reproduce-the-saved-experiments) guides for all three horizons. Classifier diagnostics use an internal chronological holdout within the first 600,000 requests. Cache miss rates use the next 200,000 requests. The `final` command measures the chosen configuration on validation and never opens the test suffix.

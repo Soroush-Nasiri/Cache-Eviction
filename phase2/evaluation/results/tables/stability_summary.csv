@@ -1,0 +1,4 @@
+capacity,blocks,requests,lr_misses,tree_misses,lr_miss_rate,tree_miss_rate,tree_gain_pp,tree_misses_saved,tree_wins,ties,lr_wins,lr_only_misses,tree_only_misses
+512,10,200000,77926,77983,0.38963,0.389915,-0.0285,-57,4,0,6,587,644
+1024,10,200000,70411,70282,0.352055,0.35141,0.0645,129,9,0,1,366,237
+2048,10,200000,62890,62943,0.31445,0.314715,-0.0265,-53,5,0,5,257,310
