@@ -20,7 +20,8 @@ from sklearn.metrics import (
 )
 
 from src.analyze_features import load_training_table
-from src.build_dataset import HORIZON, SELECTED_FEATURES, TRAIN_SIZE, WINDOW
+from src.build_dataset import SELECTED_FEATURES, WINDOW
+from models.validation import parse_settings, split_decisions
 from models.logistic_regression.preprocessing import LogisticPreprocessor
 
 
@@ -29,36 +30,12 @@ RESULTS_DIR = ROOT / "results"
 
 FEATURES = list(SELECTED_FEATURES)
 TARGET = "label"
-INTERNAL_VALIDATION_RATIO = 0.2
 
 
 def results_dir(window, horizon):
     """One folder per setting, so that runs never overwrite each other."""
     name = f"h{horizon}" if window == WINDOW else f"w{window}_h{horizon}"
     return RESULTS_DIR / name
-
-
-def parse_settings(parser):
-    parser.add_argument("--window", "-W", type=int, default=WINDOW)
-    parser.add_argument("--horizon", "-H", type=int, default=HORIZON)
-    args = parser.parse_args()
-    if min(args.window, args.horizon) < 1 or args.window + args.horizon >= TRAIN_SIZE:
-        parser.error("W and H must be positive and fit inside the training part")
-    return args
-
-
-def split_decisions(frame, horizon):
-    """Keep groups intact and exclude training labels reaching the first holdout miss."""
-    indices = frame["request_index"]
-    decisions = indices.drop_duplicates().sort_values()
-    cut = int(len(decisions) * (1 - INTERNAL_VALIDATION_RATIO))
-    if cut == 0 or horizon < 1:
-        raise ValueError("Need a positive horizon and at least two decisions")
-    first = decisions.iloc[cut]
-    train = frame.loc[indices + horizon < first]
-    if train.empty:
-        raise ValueError("No complete training label window before the internal holdout")
-    return train, frame.loc[indices >= first]
 
 
 def fit(frame, C=1.0, class_weight=None):

@@ -13,7 +13,7 @@ if HAS_DEPS:
     import numpy as np
     import pandas as pd
 
-    from models.logistic_regression import tune
+    from models import validation
     from models.logistic_regression.policy import LogisticPolicy
     from models.logistic_regression.train import fit, split_decisions
     from models.lru_lfu.policies import LRU
@@ -41,8 +41,8 @@ class LogisticRegressionTests(unittest.TestCase):
 
     def test_validation_loader_stops_before_test(self):
         start, end = split_bounds(TOTAL_REQUESTS, "validation")
-        with patch.object(tune, "load_trace", return_value=range(end)) as loader:
-            warmup, measured = tune.validation_stream("trace.csv")
+        with patch.object(validation, "load_trace", return_value=range(end)) as loader:
+            warmup, measured = validation.validation_stream("trace.csv")
         loader.assert_called_once_with("trace.csv", limit=end)
         self.assertEqual((len(warmup), measured[0], measured[-1]), (TRAIN_SIZE, start, end - 1))
 

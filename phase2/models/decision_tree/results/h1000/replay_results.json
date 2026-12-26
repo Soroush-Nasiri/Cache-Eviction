@@ -2,15 +2,22 @@
   "split": "validation",
   "window": 50000,
   "horizon": 1000,
+  "warmup": 600000,
+  "tail_size": 16,
+  "repeats": 5,
+  "random_state": 0,
+  "python": "3.13.5",
   "criterion": "gini",
   "class_weight": null,
   "max_depth": 6,
   "min_samples_leaf": 64,
-  "machine": "Windows-11-10.0.26300-SP0",
+  "machine": "macOS-26.3-arm64-arm-64bit-Mach-O",
   "results": [
     {
       "policy": "Tree",
       "capacity": 512,
+      "misses": 77983,
+      "requests": 200000,
       "miss_rate": 0.389915,
       "block_miss_rates": [
         0.39845,
@@ -24,12 +31,14 @@
         0.3927,
         0.39605
       ],
-      "us_per_request": 36.74731150000298,
-      "peak_bytes": 21049944
+      "us_per_request": 1.7058443750283914,
+      "peak_bytes": 21055704
     },
     {
       "policy": "Tree",
       "capacity": 1024,
+      "misses": 70282,
+      "requests": 200000,
       "miss_rate": 0.35141,
       "block_miss_rates": [
         0.358,
@@ -43,12 +52,14 @@
         0.35545,
         0.35495
       ],
-      "us_per_request": 35.529529499999626,
-      "peak_bytes": 21118736
+      "us_per_request": 1.5911008300463436,
+      "peak_bytes": 21125816
     },
     {
       "policy": "Tree",
       "capacity": 2048,
+      "misses": 62943,
+      "requests": 200000,
       "miss_rate": 0.314715,
       "block_miss_rates": [
         0.3198,
@@ -62,8 +73,8 @@
         0.31915,
         0.31705
       ],
-      "us_per_request": 30.48117349999302,
-      "peak_bytes": 21258536
+      "us_per_request": 1.504855624953052,
+      "peak_bytes": 21264544
     }
   ]
 }

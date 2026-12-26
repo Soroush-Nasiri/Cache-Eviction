@@ -1,30 +1,38 @@
 """Build summary plots/tables and export final markdown + Word report."""
 
+import argparse
+import json
 from pathlib import Path
 
-import json
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 
 from src.analyze_features import load_training_table
-from .train import chronological_split
+from models.lru_lfu.simulate import CAPACITIES, TOTAL_REQUESTS, split_bounds
+from models.validation import TAIL_SIZES
+from src.build_dataset import CAPACITY, HORIZONS, TAIL_SIZE, WINDOW
+from .train import chronological_split, results_dir
+from .tune import select_baseline
+from .build_complete_report import write_docx, write_markdown
 
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "results" / "summary"
-HORIZONS = (100, 1000, 10000)
-CAPS = (512, 1024, 2048)
-PHASE2_ROOT = ROOT.parents[1]
 
 
 def _load_replay(h):
-    return json.loads((ROOT / "results" / f"h{h}" / "replay_results.json").read_text(encoding="utf-8"))
+    return json.loads((results_dir(WINDOW, h) / "replay_results.json").read_text(encoding="utf-8"))
 
 
 def _load_lru():
-    rows = json.loads((ROOT.parent / "lru_lfu" / "results.json").read_text(encoding="utf-8"))["results"]
+    report = json.loads((ROOT.parent / "lru_lfu" / "results.json").read_text(encoding="utf-8"))
+    start, end = split_bounds(TOTAL_REQUESTS, "validation")
+    rows = report["results"]
+    if (report["split"] != "validation" or report["warmup"] != start
+            or any(r["requests"] != end - start for r in rows)):
+        raise ValueError("LRU measurements must cover the shared validation stream")
     return {(r["capacity"], "LRU"): r for r in rows if r["policy"] == "LRU"}
 
 
@@ -39,13 +47,32 @@ def build_tables():
 
     for h in HORIZONS:
         rep = _load_replay(h)
+        grid = pd.read_csv(results_dir(WINDOW, h) / "tuning.csv", keep_default_na=False)
+        params = select_baseline(grid)
+        start, end = split_bounds(TOTAL_REQUESTS, "validation")
+        expected = dict(params, horizon=h, window=WINDOW, split="validation",
+                        warmup=start, tail_size=TAIL_SIZE)
+        if any(rep[key] != value for key, value in expected.items()):
+            raise ValueError(f"Stale or incompatible replay for H={h}. Re-run tail and final.")
         trows = {r["capacity"]: r for r in rep["results"]}
-        for c in CAPS:
+        if any(row["requests"] != end - start for row in trows.values()):
+            raise ValueError("Unexpected validation length")
+        main_rate = trows[CAPACITY]["miss_rate"]
+        tail = pd.read_csv(results_dir(WINDOW, h) / "tail_size.csv").set_index("tail_size")
+        selected = grid.loc[grid.class_weight == "None", "miss_rate"].min()
+        if main_rate != selected or main_rate != tail.loc[TAIL_SIZE, "miss_rate"]:
+            raise ValueError(f"Grid, tail and replay disagree for H={h}")
+        for c in CAPACITIES:
             base = lru[(c, "LRU")]["miss_rate"]
             tree = trows[c]["miss_rate"]
             replay.append({
                 "horizon": h,
                 "capacity": c,
+                "requests": trows[c]["requests"],
+                "tree_misses": trows[c]["misses"],
+                "tree_peak_bytes": trows[c]["peak_bytes"],
+                **params,
+                "class_weight": str(params["class_weight"]),
                 "lru_miss_rate": base,
                 "tree_miss_rate": tree,
                 "abs_improvement": base - tree,
@@ -53,11 +80,11 @@ def build_tables():
                 "tree_us_per_request": trows[c]["us_per_request"],
             })
 
-        m = pd.read_csv(ROOT / "results" / f"h{h}" / "metrics.csv").iloc[0].to_dict()
+        m = pd.read_csv(results_dir(WINDOW, h) / "metrics.csv").iloc[0].to_dict()
         m["horizon"] = h
         metrics.append(m)
 
-        u = pd.read_csv(ROOT / "results" / f"h{h}" / "feature_usage.csv")
+        u = pd.read_csv(results_dir(WINDOW, h) / "feature_usage.csv")
         u["horizon"] = h
         usage.append(u)
 
@@ -89,7 +116,7 @@ def build_tables():
 
 def build_plots(replay_df, metrics_df, usage_df):
     # 1) miss-rate vs capacity
-    fig, axes = plt.subplots(1, 3, figsize=(12, 3.8), layout="constrained")
+    fig, axes = plt.subplots(1, len(HORIZONS), figsize=(12, 3.8), layout="constrained")
     for ax, h in zip(axes, HORIZONS):
         part = replay_df[replay_df.horizon == h]
         ax.plot(part.capacity, 100 * part.lru_miss_rate, marker="o", label="LRU")
@@ -103,14 +130,15 @@ def build_plots(replay_df, metrics_df, usage_df):
 
     # 2) improvement bars
     fig, ax = plt.subplots(figsize=(8.5, 4), layout="constrained")
-    width = 0.24
+    width = 0.75 / len(HORIZONS)
     for i, h in enumerate(HORIZONS):
         part = replay_df[replay_df.horizon == h].sort_values("capacity")
-        x = [j + (i - 1) * width for j in range(len(CAPS))]
+        x = [j + (i - (len(HORIZONS) - 1) / 2) * width for j in range(len(CAPACITIES))]
         ax.bar(x, 100 * part.abs_improvement, width=width, label=f"H={h}")
-    ax.set_xticks(range(len(CAPS)), CAPS)
+    ax.axhline(0, color="black", linewidth=0.7)
+    ax.set_xticks(range(len(CAPACITIES)), CAPACITIES)
     ax.set_xlabel("Capacity")
-    ax.set_ylabel("Absolute improvement over LRU (percentage points)")
+    ax.set_ylabel("LRU minus tree (percentage points)")
     ax.legend()
     fig.savefig(OUT / "improvement_over_lru.png", dpi=160)
     plt.close(fig)
@@ -118,11 +146,11 @@ def build_plots(replay_df, metrics_df, usage_df):
     # 3) tail-size curves
     fig, ax = plt.subplots(figsize=(7.5, 4), layout="constrained")
     for h in HORIZONS:
-        tail = pd.read_csv(ROOT / "results" / f"h{h}" / "tail_size.csv")
+        tail = pd.read_csv(results_dir(WINDOW, h) / "tail_size.csv")
         ax.plot(tail.tail_size, 100 * tail.miss_rate, marker="o", label=f"H={h}")
     ax.set_xscale("log", base=2)
-    ax.set_xticks([1, 4, 8, 16, 32, 64], [1, 4, 8, 16, 32, 64])
-    ax.set_xlabel("tail_size")
+    ax.set_xticks(TAIL_SIZES, TAIL_SIZES)
+    ax.set_xlabel("Candidates per eviction")
     ax.set_ylabel("Miss rate (%)")
     ax.set_title("Effect of candidate count")
     ax.legend()
@@ -133,9 +161,9 @@ def build_plots(replay_df, metrics_df, usage_df):
     pivot = usage_df.pivot_table(index="feature", columns="horizon", values="importance")
     fig, ax = plt.subplots(figsize=(8, 4.5), layout="constrained")
     x = range(len(pivot.index))
-    width = 0.24
+    width = 0.75 / len(HORIZONS)
     for i, h in enumerate(HORIZONS):
-        ax.bar([v + (i - 1) * width for v in x], pivot[h], width=width, label=f"H={h}")
+        ax.bar([v + (i - (len(HORIZONS) - 1) / 2) * width for v in x], pivot[h], width=width, label=f"H={h}")
     ax.set_xticks(list(x), list(pivot.index), rotation=20)
     ax.set_ylabel("Feature importance")
     ax.set_title("Decision-tree feature importance")
@@ -146,7 +174,7 @@ def build_plots(replay_df, metrics_df, usage_df):
     # 5) classifier summary
     fig, axes = plt.subplots(1, 2, figsize=(9, 3.6), layout="constrained")
     axes[0].plot(metrics_df.horizon, metrics_df.roc_auc, marker="o", label="ROC-AUC")
-    axes[0].plot(metrics_df.horizon, metrics_df.pr_auc, marker="o", label="PR-AUC")
+    axes[0].plot(metrics_df.horizon, metrics_df.pr_auc, marker="o", label="Average precision")
     axes[0].set_xlabel("Horizon")
     axes[0].set_ylabel("Score")
     axes[0].legend()
@@ -155,110 +183,22 @@ def build_plots(replay_df, metrics_df, usage_df):
     axes[1].set_xlabel("Horizon")
     axes[1].set_ylabel("Log loss")
     axes[1].set_title("Classifier log-loss")
+    for ax in axes:
+        ax.set_xscale("log")
+        ax.set_xticks(HORIZONS, HORIZONS)
     fig.savefig(OUT / "classifier_metrics.png", dpi=160)
     plt.close(fig)
 
 
-def write_markdown(replay_df, metrics_df, leakage_df, usage_df):
-    best = replay_df[replay_df.capacity == 1024][["horizon", "tree_miss_rate", "lru_miss_rate", "abs_improvement"]]
-    lines = [
-        "# Decision Tree Final Validation Report",
-        "",
-        "## Data split and leakage checks",
-        "",
-        "- Train/validation split is chronological by `request_index` decisions.",
-        "- Leakage guard: only training decisions satisfying `t + H < first_validation_request` are kept.",
-        "- Replay tuning uses train warm-up + validation evaluation (no test split usage).",
-        "",
-        "Leakage check table: `leakage_checks.csv`.",
-        "",
-        "## Main result",
-        "",
-        "Decision Tree improves miss rate over LRU on all tested capacities and horizons.",
-        "",
-        "### Capacity=1024 summary",
-        "",
-    ]
-    for _, r in best.sort_values("horizon").iterrows():
-        lines.append(
-            f"- H={int(r.horizon)}: Tree={r.tree_miss_rate:.6f}, LRU={r.lru_miss_rate:.6f}, "
-            f"improvement={r.abs_improvement:.6f}"
-        )
-    lines += [
-        "",
-        "## Feature usage",
-        "",
-        "Feature order/importance and split counts are exported in:",
-        "- `feature_usage_all_horizons.csv`",
-        "- `../h100/feature_usage.json`, `../h1000/feature_usage.json`, `../h10000/feature_usage.json`",
-        "",
-        "## Figures",
-        "",
-        "- `miss_rate_vs_capacity.png`",
-        "- `improvement_over_lru.png`",
-        "- `tail_size_sweep.png`",
-        "- `feature_importance.png`",
-        "- `classifier_metrics.png`",
-    ]
-    (OUT / "final_report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-
-def write_docx():
-    try:
-        from docx import Document
-        from docx.shared import Inches
-    except Exception:
-        return False
-
-    doc = Document()
-    doc.add_heading("Decision Tree Final Validation Report", 0)
-    doc.add_paragraph("This document summarizes split discipline, leakage checks, model quality, replay results, and feature usage.")
-
-    doc.add_heading("Leakage discipline", level=1)
-    doc.add_paragraph("- Split is chronological by decision index.")
-    doc.add_paragraph("- Training decisions are filtered with t + H < first validation request.")
-    doc.add_paragraph("- Validation replay uses warm-up from train and measures only validation requests.")
-
-    doc.add_heading("Key outputs", level=1)
-    for name in [
-        "replay_comparison.csv",
-        "classifier_metrics.csv",
-        "leakage_checks.csv",
-        "feature_usage_all_horizons.csv",
-    ]:
-        doc.add_paragraph(f"- {name}")
-
-    doc.add_heading("Plots", level=1)
-    for img in [
-        "miss_rate_vs_capacity.png",
-        "improvement_over_lru.png",
-        "tail_size_sweep.png",
-        "feature_importance.png",
-        "classifier_metrics.png",
-    ]:
-        p = OUT / img
-        if p.exists():
-            doc.add_paragraph(img)
-            doc.add_picture(str(p), width=Inches(6.5))
-
-    out = OUT / "final_report.docx"
-    doc.save(out)
-    return True
-
-
 def main():
-    replay_df, metrics_df, leakage_df, usage_df = build_tables()
-    build_plots(replay_df, metrics_df, usage_df)
-    write_markdown(replay_df, metrics_df, leakage_df, usage_df)
-    ok = write_docx()
-    def short(path):
-        try:
-            return path.relative_to(PHASE2_ROOT)
-        except ValueError:
-            return path
-
-    print(short(OUT / "final_report.md"))
-    print(short(OUT / "final_report.docx") if ok else "python-docx not available")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--skip-docx", action="store_true", help="Only generate CSV, PNG and Markdown")
+    args = parser.parse_args()
+    replay, metrics, _, usage = build_tables()
+    build_plots(replay, metrics, usage)
+    write_markdown(OUT)
+    if not args.skip_docx:
+        write_docx(OUT)
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 
 **[Five-feature analysis](results/five_features/)** · **[Logistic regression](models/logistic_regression/)** · **[Decision tree](models/decision_tree/)** · **[LRU and LFU](models/lru_lfu/)**
 
-We use the original Cluster 52 sample with a history of 50,000 requests and a prediction horizon of 1,000 requests. The shared table has 62,496 training candidates and five predictors. Logistic regression has been fitted and evaluated on the validation stream. Decision tree preprocessing is ready for training.
+We use the original Cluster 52 sample with a history of 50,000 requests and a prediction horizon of 1,000 requests. The shared table has 62,496 training candidates and five predictors. At 1,024 slots on 200,000 validation requests, the equal-weight tree recorded 70,282 misses (35.1410%) and logistic regression recorded 70,411 (35.2055%). Both policies used this stream for tuning.
 
 ## Map to the Phase 2 report
 
@@ -10,8 +10,8 @@ We use the original Cluster 52 sample with a history of 50,000 requests and a pr
 | --- | --- | --- |
 | 2 · Problem and data | [Phase 1 context](../phase1/README.md), [four-feature pilot](results/pilot/), [window sweep](results/window_sweep/), [eight features](results/eight_features/), [selected five](results/five_features/) | 1–3 |
 | 3 · Related work | The original literature discussion and references are in the Phase 1 proposal. The Phase 2 review remains to be written. | 3 |
-| 4 · Baseline implementation | [Candidate extraction](src/build_dataset.py), [LRU and LFU](models/lru_lfu/), [logistic training and policy](models/logistic_regression/) and [tree preprocessing](models/decision_tree/) | 3 |
-| 5 · Evaluation | [LRU and LFU](models/lru_lfu/results.json), [logistic validation replay](models/logistic_regression/results/h1000/replay_results.json) and [training diagnostics](results/five_features/). | 5 |
+| 4 · Baseline implementation | [Candidate extraction](src/build_dataset.py), [LRU and LFU](models/lru_lfu/), [logistic training and policy](models/logistic_regression/) and [decision tree training and policy](models/decision_tree/) | 3 |
+| 5 · Evaluation | [LRU and LFU](models/lru_lfu/results.json), [logistic validation replay](models/logistic_regression/results/h1000/replay_results.json), [tree validation](models/decision_tree/results/summary/final_report.md) and [training diagnostics](results/five_features/). | 5 |
 | 6–7 · Contributions and references | See the Phase 1 team plan and trace citation. Record actual Phase 2 contributions and references in the final report. | 3, 6 |
 
 The weighted tree in proposal section 4 belongs to the later experiment. The current inputs do not include a training weight.
@@ -47,12 +47,13 @@ Place the [sample](../phase1/README.md) at `../phase1/twitter_cluster52.csv`. In
 | Measure the logistic policy | Run `python3 -m models.logistic_regression.tune tail` and then `python3 -m models.logistic_regression.tune final` | [Candidate sweep](models/logistic_regression/results/h1000/tail_size.csv) and [replay results](models/logistic_regression/results/h1000/replay_results.json) |
 | Redraw the logistic figures | `python3 -m models.logistic_regression.plot_results` | [Validation](models/logistic_regression/results/validation.png) and [tuning](models/logistic_regression/results/tuning.png) |
 | Prepare the decision tree | `python3 -m models.decision_tree.preprocessing` | [Counts of missing values and genuine zeros](models/decision_tree/) |
-| Evaluate decision tree classifier | `python3 -m models.decision_tree.train -H 1000` | `models/decision_tree/results/h1000/{metrics.csv,validation_predictions.csv}` |
+| Evaluate decision tree classifier | `python3 -m models.decision_tree.train -H 1000` | [Internal holdout metrics](models/decision_tree/results/h1000/metrics.csv) |
 | Tune decision tree cache policy | `python3 -m models.decision_tree.tune grid -H 1000`, then `tail`, then `final` | `models/decision_tree/results/h1000/{tuning.csv,tail_size.csv,replay_results.json}` |
 | Inspect feature usage in the fitted tree | `python3 -m models.decision_tree.inspect_tree -H 1000` | `models/decision_tree/results/h1000/{feature_usage.csv,feature_usage.json}` |
+| Summarize all three tree horizons | `python3 -m models.decision_tree.make_report` | [Tables, plots and split checks](models/decision_tree/results/summary/) |
 | Redraw the classical baseline plot | `python3 -m models.lru_lfu.plot_results` | [Validation figure](models/lru_lfu/validation.png) from the saved JSON |
 
-The [logistic run guide](models/logistic_regression/#reproduce-the-saved-experiments) includes all three horizons. Classifier diagnostics use an internal chronological holdout within the first 600,000 requests. Cache miss rates use the next 200,000 requests. The `final` command measures the chosen configuration on validation and never opens the test suffix.
+Follow the [logistic](models/logistic_regression/#reproduce-the-saved-experiments) and [tree](models/decision_tree/#reproduce-the-saved-experiments) guides for all three horizons. Classifier diagnostics use an internal chronological holdout within the first 600,000 requests. Cache miss rates use the next 200,000 requests. The `final` command measures the chosen configuration on validation and never opens the test suffix.
 
 Each preprocessor writes `data/train.csv` inside its own model folder. The raw and transformed tables stay local. Keep `object_id` as a string to preserve large identifiers. Use only `SELECTED_FEATURES` from [the schema](src/build_dataset.py) as model inputs. The two metadata columns identify candidates. The target is `label`.
 
@@ -63,4 +64,4 @@ python3 -m unittest discover -s tests -v
 python3 -m unittest models.lru_lfu.test_simulator -v
 ```
 
-The next experiment is the equal-weight decision tree. Use the same candidate tables, warm-up, validation stream, capacities and tie rule as logistic regression. Compare cache miss rates at a shared horizon. Collect timing and memory for all policies on the same machine and Python environment.
+Phase 3 can compare the proposed weighting scheme against the equal-weight decision tree. Keep the candidate tables, horizon, capacities, warm-up and tie rule fixed. The balanced-class grid rows are exploratory controls. Compare runtime and memory only under matching conditions.

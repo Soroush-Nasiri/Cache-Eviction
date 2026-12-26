@@ -7,7 +7,8 @@ from pathlib import Path
 import joblib
 import pandas as pd
 
-from models.decision_tree.train import FEATURES, parse_settings, results_dir
+from models.decision_tree.train import FEATURES, results_dir
+from models.validation import parse_settings
 
 
 ROOT = Path(__file__).resolve().parents[2]

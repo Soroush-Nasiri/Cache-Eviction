@@ -9,7 +9,7 @@ gini,balanced,6,16,0.35299
 gini,balanced,6,64,0.35299
 gini,balanced,8,16,0.351825
 gini,balanced,8,64,0.351835
-gini,balanced,12,16,0.351855
+gini,balanced,12,16,0.35188
 gini,balanced,12,64,0.3517
 entropy,None,6,16,0.351615
 entropy,None,6,64,0.351605

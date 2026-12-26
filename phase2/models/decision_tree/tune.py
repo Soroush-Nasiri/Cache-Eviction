@@ -4,44 +4,37 @@ import argparse
 import json
 import platform
 import statistics
-import sys
 from functools import partial
-from pathlib import Path
 
 import joblib
 import pandas as pd
-from sklearn.pipeline import Pipeline
-from sklearn.tree import DecisionTreeClassifier
 
 from models.decision_tree.policy import DecisionTreePolicy
-from models.decision_tree.preprocessing import TreePreprocessor
-from models.decision_tree.train import FEATURES, parse_settings, results_dir
+from models.decision_tree.train import SEED, fit, results_dir
+from models.lru_lfu.simulate import CAPACITIES, REPEATS, peak_memory, replay
+from models.validation import TAIL_SIZES, parse_settings, validation_stream
 from src.analyze_features import load_training_table
-from src.build_dataset import TRACE, TRAIN_SIZE
+from src.build_dataset import CAPACITY, TAIL_SIZE, TRACE
 
 
-ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT.parent / "lru_lfu"))
-from simulate import load_trace, peak_memory, replay  # noqa: E402
-
-
-VAL_END = 800_000
 MAX_DEPTH_VALUES = [6, 8, 12]
 MIN_LEAF_VALUES = [16, 64]
 CLASS_WEIGHTS = [None, "balanced"]
 CRITERIA = ["gini", "entropy"]
 
 
-def fit(frame, *, max_depth, min_samples_leaf, class_weight, criterion):
-    pipeline = Pipeline([
-        ("preprocessor", TreePreprocessor(features=FEATURES)),
-        ("classifier", DecisionTreeClassifier(max_depth=max_depth,
-                                               min_samples_leaf=min_samples_leaf,
-                                               class_weight=class_weight,
-                                               criterion=criterion,
-                                               random_state=0)),
-    ])
-    return pipeline.fit(frame[FEATURES], frame["label"])
+def select_baseline(table):
+    """Only equal-weight runs qualify. Balanced rows are diagnostic controls."""
+    eligible = table.loc[table.class_weight == "None"]
+    if eligible.empty:
+        raise ValueError("No equal-weight configurations in the tuning grid")
+    best = eligible.loc[eligible.miss_rate.idxmin()]
+    return {
+        "criterion": best.criterion,
+        "class_weight": None,
+        "max_depth": int(best.max_depth),
+        "min_samples_leaf": int(best.min_samples_leaf),
+    }
 
 
 def main():
@@ -52,10 +45,9 @@ def main():
     out = results_dir(window, args.horizon)
     out.mkdir(parents=True, exist_ok=True)
     frame, _ = load_training_table(window, args.horizon)
-    ids = load_trace(TRACE, limit=VAL_END)
-    warmup, measured = ids[:TRAIN_SIZE], ids[TRAIN_SIZE:]
+    warmup, measured = validation_stream(TRACE)
 
-    def miss_rate(pipeline, capacity=1024, tail_size=16):
+    def miss_rate(pipeline, capacity=CAPACITY, tail_size=TAIL_SIZE):
         policy = DecisionTreePolicy(capacity, pipeline, tail_size, window)
         misses, _, _ = replay(policy, warmup, measured)
         return sum(misses) / len(measured)
@@ -81,30 +73,26 @@ def main():
         return
 
     table = pd.read_csv(out / "tuning.csv", keep_default_na=False)
-    best = table.loc[table.miss_rate.idxmin()]
-    params = {
-        "criterion": best.criterion,
-        "class_weight": None if best.class_weight == "None" else best.class_weight,
-        "max_depth": None if best.max_depth == "None" else int(best.max_depth),
-        "min_samples_leaf": int(best.min_samples_leaf),
-    }
+    params = select_baseline(table)
     model = fit(frame, **params)
     joblib.dump(model, out / "decision_tree_pipeline.joblib")
 
     if stage == "tail":
         tails = [{"tail_size": k, "miss_rate": miss_rate(model, tail_size=k)}
-                 for k in (1, 4, 8, 16, 32, 64)]
+                 for k in TAIL_SIZES]
         pd.DataFrame(tails).to_csv(out / "tail_size.csv", index=False)
         print(tails)
         return
 
     results = []
-    for capacity in (512, 1024, 2048):
+    ids = warmup + measured
+    for capacity in CAPACITIES:
         make = partial(DecisionTreePolicy, pipeline=model, window=window)
-        runs = [replay(make(capacity), warmup, measured) for _ in range(5)]
+        runs = [replay(make(capacity), warmup, measured) for _ in range(REPEATS)]
         misses, sizes, _ = runs[0]
         results.append({
             "policy": "Tree", "capacity": capacity,
+            "misses": sum(misses), "requests": len(measured),
             "miss_rate": sum(misses) / len(measured),
             "block_miss_rates": [m / s for m, s in zip(misses, sizes)],
             "us_per_request": statistics.median(r[2] for r in runs) / len(measured) * 1e6,
@@ -114,6 +102,8 @@ def main():
 
     (out / "replay_results.json").write_text(json.dumps({
         "split": "validation", "window": window, "horizon": args.horizon,
+        "warmup": len(warmup), "tail_size": TAIL_SIZE, "repeats": REPEATS,
+        "random_state": SEED, "python": platform.python_version(),
         **params, "machine": platform.platform(), "results": results,
     }, indent=2) + "\n")
 
