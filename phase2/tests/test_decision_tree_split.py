@@ -2,7 +2,7 @@ import unittest
 from importlib.util import find_spec
 
 
-HAS_DEPS = all(find_spec(name) for name in ("numpy", "pandas"))
+HAS_DEPS = all(find_spec(name) for name in ("numpy", "pandas", "sklearn"))
 if HAS_DEPS:
     import pandas as pd
 

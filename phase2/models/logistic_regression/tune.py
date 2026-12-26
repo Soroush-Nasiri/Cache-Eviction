@@ -16,24 +16,16 @@ import joblib
 import pandas as pd
 
 from models.logistic_regression.policy import LogisticPolicy
-from models.logistic_regression.train import FEATURES, fit, parse_settings, results_dir
+from models.logistic_regression.train import FEATURES, fit, results_dir
 from models.lru_lfu.simulate import (
-    CAPACITIES, REPEATS, TOTAL_REQUESTS, load_trace, peak_memory, replay, split_bounds,
+    CAPACITIES, REPEATS, peak_memory, replay,
 )
 from src.analyze_features import load_training_table
-from src.build_dataset import CAPACITY, TAIL_SIZE, TRACE, TRAIN_SIZE
+from src.build_dataset import CAPACITY, TAIL_SIZE, TRACE
+from models.validation import TAIL_SIZES, parse_settings, validation_stream
 
 C_VALUES = [0.01, 0.1, 1, 10]
 CLASS_WEIGHTS = [None, "balanced"]
-
-
-def validation_stream(trace):
-    """Use the classical simulator's split and stop before the test suffix."""
-    start, end = split_bounds(TOTAL_REQUESTS, "validation")
-    if start != TRAIN_SIZE:
-        raise ValueError("Training table and replay disagree on the split boundary")
-    ids = load_trace(trace, limit=end)
-    return ids[:start], ids[start:]
 
 
 def main():
@@ -72,7 +64,7 @@ def main():
     # 2. Candidate count sensitivity. Keep the shared setting for final replay.
     if stage == "tail":
         tails = [{"tail_size": k, "miss_rate": miss_rate(model, tail_size=k)}
-                 for k in sorted({1, 4, 8, TAIL_SIZE, 32, 64})]
+                 for k in TAIL_SIZES]
         pd.DataFrame(tails).to_csv(out / "tail_size.csv", index=False)
         print(tails)
         return

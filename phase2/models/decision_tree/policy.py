@@ -3,28 +3,31 @@
 from collections import OrderedDict, deque
 from math import sqrt
 
-from models.decision_tree.train import FEATURES
-from src.build_dataset import TAIL_SIZE, WINDOW
+import numpy as np
+
+from src.build_dataset import SELECTED_FEATURES, TAIL_SIZE, WINDOW
 
 
 class DecisionTreePolicy:
     name = "Tree"
 
     def __init__(self, capacity, pipeline, tail_size=TAIL_SIZE, window=WINDOW):
+        if min(capacity, tail_size, window) < 1:
+            raise ValueError("capacity, tail_size and window must be positive")
         prep = pipeline.named_steps["preprocessor"]
         clf = pipeline.named_steps["classifier"]
-        if list(prep.columns_) != FEATURES:
+        if tuple(prep.columns_) != SELECTED_FEATURES:
             raise ValueError("The policy expects the five team features")
         classes = clf.classes_.tolist()
         if 1 not in classes:
             raise ValueError("Classifier must include the positive class")
         tree = clf.tree_
-        self.class1_index = classes.index(1)
-        self.children_left = tree.children_left
-        self.children_right = tree.children_right
-        self.feature = tree.feature
-        self.threshold = tree.threshold
-        self.value = tree.value[:, 0, :]
+        self.children_left = tree.children_left.tolist()
+        self.children_right = tree.children_right.tolist()
+        self.feature = tree.feature.tolist()
+        self.threshold = tree.threshold.tolist()
+        # Store only the positive probability needed at each leaf.
+        self.probability = clf.tree_.value[:, 0, classes.index(1)].tolist()
         self.capacity, self.tail_size, self.window = capacity, tail_size, window
         self.cache = OrderedDict()  # oldest first
         self.recent = deque()       # last `window` requests
@@ -47,38 +50,42 @@ class DecisionTreePolicy:
         return values
 
     def _score(self, features):
+        # sklearn casts inputs to float32 but compares them to float64 thresholds.
+        features = np.asarray(features, dtype=np.float32).tolist()
         node = 0
         while self.children_left[node] != self.children_right[node]:
             node = (self.children_left[node] if features[self.feature[node]] <= self.threshold[node]
                     else self.children_right[node])
-        counts = self.value[node]
-        total = counts.sum()
-        return counts[self.class1_index] / total if total else 0.0
+        return self.probability[node]
 
     def access(self, obj):
         cache = self.cache
         hit = obj in cache
         if hit:
             cache.move_to_end(obj)
-        else:
-            if len(cache) >= self.capacity:
-                candidates = []
-                scores = []
-                for i, candidate in enumerate(cache):
-                    if i == self.tail_size:
-                        break
-                    candidates.append(candidate)
-                    scores.append(self._score(self._features(candidate)))
-                victim = candidates[scores.index(min(scores))]  # first min keeps LRU tie-break
-                del cache[victim]
-            cache[obj] = None
-        self._remember(obj)  # update history only after the decision
+        elif len(cache) >= self.capacity:
+            best = float("inf")
+            for i, (candidate, score) in enumerate(cache.items()):
+                if i == self.tail_size:
+                    break
+                # These five features change only on an access or window expiry
+                # for this object. Updating a value preserves the LRU order.
+                if score is None:
+                    score = self._score(self._features(candidate))
+                    cache[candidate] = score
+                if score < best:  # oldest wins ties
+                    victim, best = candidate, score
+            del cache[victim]
+        cache[obj] = None
+        self._remember(obj)
         return hit
 
     def _remember(self, obj):
         if self.t >= self.window:
             expired = self.recent.popleft()
             self.older.add(expired)
+            if expired in self.cache:
+                self.cache[expired] = None
             record = self.history[expired]
             positions = record[0]
             first = positions.popleft()

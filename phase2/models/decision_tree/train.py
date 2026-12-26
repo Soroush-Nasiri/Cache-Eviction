@@ -2,7 +2,6 @@ import argparse
 from pathlib import Path
 
 import joblib
-import numpy as np
 import pandas as pd
 from sklearn.metrics import (accuracy_score, average_precision_score, confusion_matrix,
                              f1_score, log_loss, precision_score, recall_score,
@@ -12,16 +11,17 @@ from sklearn.tree import DecisionTreeClassifier
 
 from models.decision_tree.preprocessing import TreePreprocessor
 from src.analyze_features import load_training_table
-from src.build_dataset import HORIZON, TRAIN_SIZE, WINDOW
+from src.build_dataset import SELECTED_FEATURES, WINDOW
+from models.validation import INTERNAL_VALIDATION_RATIO, parse_settings, split_decisions
 
 
 ROOT = Path(__file__).resolve().parent
 RESULTS_DIR = ROOT / "results"
 PHASE2_ROOT = ROOT.parents[1]
 
-FEATURES = ["frequency", "last_gap", "mean_gap", "std_gap", "seen_before_window"]
+FEATURES = list(SELECTED_FEATURES)
 TARGET = "label"
-VALIDATION_RATIO = 0.2
+SEED = 0
 
 
 def results_dir(window, horizon):
@@ -29,30 +29,20 @@ def results_dir(window, horizon):
     return RESULTS_DIR / name
 
 
-def parse_settings(parser):
-    parser.add_argument("--window", "-W", type=int, default=WINDOW)
-    parser.add_argument("--horizon", "-H", type=int, default=HORIZON)
-    args = parser.parse_args()
-    if min(args.window, args.horizon) < 1 or args.window + args.horizon >= TRAIN_SIZE:
-        parser.error("W and H must be positive and fit inside the training part")
-    return args
+def chronological_split(frame, horizon, validation_ratio=INTERNAL_VALIDATION_RATIO):
+    train, val = split_decisions(frame, horizon, validation_ratio)
+    return train, val, train.request_index.unique(), val.request_index.unique()
 
 
-def chronological_split(frame, horizon, validation_ratio=VALIDATION_RATIO):
-    """Split by decision time, keep full decisions together, and prevent horizon leakage."""
-    decisions = np.sort(frame["request_index"].unique())
-    split = int(len(decisions) * (1 - validation_ratio))
-    train_decisions = decisions[:split]
-    validation_decisions = decisions[split:]
-    if len(validation_decisions) == 0:
-        raise ValueError("Validation split is empty")
-    # Keep only training decisions whose label horizon ends before validation begins.
-    train_decisions = train_decisions[train_decisions + horizon < validation_decisions[0]]
-    if len(train_decisions) == 0:
-        raise ValueError("Training split is empty after leakage guard")
-    train = frame[frame.request_index.isin(train_decisions)].copy()
-    val = frame[frame.request_index.isin(validation_decisions)].copy()
-    return train, val, train_decisions, validation_decisions
+def fit(frame, *, max_depth=8, min_samples_leaf=64, class_weight=None, criterion="gini"):
+    pipeline = Pipeline([
+        ("preprocessor", TreePreprocessor(features=FEATURES)),
+        ("classifier", DecisionTreeClassifier(
+            max_depth=max_depth, min_samples_leaf=min_samples_leaf,
+            class_weight=class_weight, criterion=criterion, random_state=SEED,
+        )),
+    ])
+    return pipeline.fit(frame[FEATURES], frame[TARGET])
 
 
 def main():
@@ -66,7 +56,7 @@ def main():
         raise ValueError(f"Missing columns: {missing}")
 
     train, val, train_decisions, validation_decisions = chronological_split(frame, args.horizon)
-    X_train, y_train = train[FEATURES], train[TARGET]
+    y_train = train[TARGET]
     X_val, y_val = val[FEATURES], val[TARGET]
 
     print(f"Training rows:       {len(train):,}")
@@ -76,12 +66,7 @@ def main():
     print(f"Positive rate (train): {y_train.mean():.4f}")
     print(f"Positive rate (val):   {y_val.mean():.4f}")
 
-    pipeline = Pipeline([
-        ("preprocessor", TreePreprocessor(features=FEATURES)),
-        ("classifier", DecisionTreeClassifier(max_depth=8, min_samples_leaf=64,
-                                               class_weight=None, random_state=0)),
-    ])
-    pipeline.fit(X_train, y_train)
+    pipeline = fit(train)
 
     probabilities = pipeline.predict_proba(X_val)[:, 1]
     predictions = (probabilities >= 0.5).astype(int)
