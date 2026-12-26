@@ -61,8 +61,8 @@ for h in 100 1000 10000; do
     python3 -m src.build_dataset --ml -W 50000 -H "$h"
     python3 -m models.logistic_regression.train -H "$h"
     python3 -m models.logistic_regression.tune grid -H "$h"
+    python3 -m models.logistic_regression.tune tail -H "$h"
 done
-python3 -m models.logistic_regression.tune tail -H 1000
 python3 -m models.logistic_regression.tune final -H 1000
 python3 -m models.logistic_regression.plot_results
 ```
@@ -73,7 +73,7 @@ python3 -m models.logistic_regression.plot_results
 | 1,000 | [Metrics](results/h1000/metrics.csv) | [Grid](results/h1000/tuning.csv) | 35.2055% |
 | 10,000 | [Metrics](results/h10000/metrics.csv) | [Grid](results/h10000/tuning.csv) | 35.2075% |
 
-The published [candidate-count sweep](results/h1000/tail_size.csv) and [three-capacity replay](results/h1000/replay_results.json) use H = 1,000, the shared feature-study setting. Its best configuration (`C=1`, no class weights) incurred three more misses than the best H = 100 configuration over 200,000 requests. At H = 1,000 and 1,024 slots, logistic regression recorded 70,411 misses and LRU recorded 71,690.
+The [candidate-count sweeps](../../evaluation/results/tables/candidate_counts.csv) cover all three horizons for both learned policies. The logistic [three-capacity replay](results/h1000/replay_results.json) uses H = 1,000, the shared feature-study setting. Its best configuration (`C=1`, no class weights) incurred three more misses than the best H = 100 configuration over 200,000 requests. At H = 1,000 and 1,024 slots, logistic regression recorded 70,411 misses and LRU recorded 71,690.
 
 ![Miss rates by capacity, validation block and candidate count, with coefficients](results/validation.png)
 ![Validation grid for all three horizons](results/tuning.png)
